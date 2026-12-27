@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Social Drive Panel</title>
+  <desc id="desc">A play button on a light card with an upload arrow, set on a deep navy rounded tile.</desc>
+  <defs>
+    <linearGradient id="bg" x1="48" y1="24" x2="464" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0b1226"/>
+      <stop offset="0.55" stop-color="#111c3d"/>
+      <stop offset="1" stop-color="#1b2b5c"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(256 246) rotate(90) scale(238)">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0.42"/>
+      <stop offset="0.6" stop-color="#6366f1" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="plate" x1="120" y1="100" x2="400" y2="430" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dfeaff"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="190" y1="180" x2="360" y2="344" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2dd4bf"/>
+      <stop offset="0.52" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#818cf8"/>
+    </linearGradient>
+    <filter id="plateShadow" x="64" y="76" width="384" height="380" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="20" stdDeviation="18" flood-color="#020617" flood-opacity="0.45"/>
+    </filter>
+    <filter id="badgeShadow" x="294" y="82" width="140" height="140" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#020617" flood-opacity="0.5"/>
+    </filter>
+  </defs>
+
+  <!-- Full-bleed background: stays inside the maskable safe zone with no transparent edges. -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="240" fill="url(#glow)"/>
+
+  <!-- Central mark kept inside the 80% maskable safe circle. -->
+  <rect x="100" y="112" width="312" height="300" rx="76" fill="url(#plate)" filter="url(#plateShadow)"/>
+  <path d="M204 186 L342 262 L204 338 Z" fill="url(#accent)" stroke="url(#accent)" stroke-width="26" stroke-linejoin="round"/>
+
+  <!-- Upload badge -->
+  <circle cx="366" cy="152" r="54" fill="#0b1226" stroke="#f1f5ff" stroke-width="10" filter="url(#badgeShadow)"/>
+  <path d="M366 177 V129 M346 147 L366 127 L386 147" fill="none" stroke="#5eead4" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
