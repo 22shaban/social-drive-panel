@@ -75,6 +75,18 @@ export function formatWhen(value) {
   }
 }
 
+function formatShortWhen(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '—';
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return '—';
+  try {
+    return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(date);
+  } catch {
+    return date.toLocaleString();
+  }
+}
+
 export function formatClock(value) {
   const date = value ? new Date(value) : new Date();
   if (Number.isNaN(date.getTime())) return '';
@@ -304,13 +316,13 @@ function updateSetupNotice() {
   notice.hidden = false;
   if (!configured) {
     const missing = [];
-    if (!settings.googleClientId) missing.push('Google Client ID');
-    if (!settings.rootFolderId) missing.push('Drive Root Folder ID');
-    text.textContent = missing.length
-      ? `Add your ${missing.join(' and ')} in Settings, then connect Google.`
-      : 'Finish Google setup in Settings, then connect Google.';
+    if (!settings.googleClientId) missing.push('Client ID');
+    if (!settings.rootFolderId) missing.push('Folder ID');
+    text.textContent = missing.length >= 2
+      ? 'Set up Google & Drive in Settings'
+      : `Add ${missing[0] || 'Google settings'} in Settings`;
   } else {
-    text.textContent = 'Tap Reconnect Google in the top bar, or Refresh here, then approve Drive access.';
+    text.textContent = 'Click refresh in the top bar to connect Google.';
   }
 }
 
@@ -444,18 +456,28 @@ function renderRetryControls(entry, folder) {
     select.appendChild(option);
   }
 
-  const keepLabel = make('label');
-  keepLabel.style.cssText = 'display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;color:var(--muted);cursor:pointer;';
+  const keepLabel = make('label', 'retry-checkbox');
   const checkbox = make('input');
   checkbox.type = 'checkbox';
   checkbox.checked = true;
   checkbox.dataset.role = 'delete-log';
-  checkbox.style.accentColor = 'var(--accent-strong)';
   keepLabel.append(checkbox, document.createTextNode('Delete .error.log after moving'));
 
   const button = actionButton({ action: 'retry', label: 'Move & retry', iconName: 'i-retry', folder, file });
   row.append(select, keepLabel, button);
   return row;
+}
+
+function iconActionButton({ action, ariaLabel, iconName, className = 'btn btn--ghost btn--icon', folder, file }) {
+  const button = make('button', className);
+  button.type = 'button';
+  button.dataset.action = action;
+  button.dataset.folder = folder;
+  button.dataset.id = file.id;
+  button.setAttribute('aria-label', ariaLabel);
+  button.title = ariaLabel;
+  button.appendChild(icon(iconName));
+  return button;
 }
 
 function renderQueueItem(entry, folder) {
@@ -468,33 +490,36 @@ function renderQueueItem(entry, folder) {
   const title = make('div', 'queue-item__title');
   const name = make('div', 'queue-item__name');
   name.append(icon(folder === 'failed' ? 'i-alert' : 'i-compose'), make('span', '', file.name));
+  const folderBadge = make('span', 'badge badge--folder', folder);
+  title.append(name, folderBadge);
+
   const sub = make('div', 'queue-item__sub');
-  const when = make('time', '', `Uploaded ${formatWhen(file.createdTime)}`);
+  const when = make('time', '', formatShortWhen(file.createdTime));
   if (file.createdTime && !Number.isNaN(new Date(file.createdTime).getTime())) when.dateTime = file.createdTime;
   sub.append(when, make('span', '', formatSize(file.size)));
-  title.append(name, sub);
 
   const actions = make('div', 'queue-item__actions');
   if (folder === 'failed') {
-    actions.append(actionButton({
+    actions.append(iconActionButton({
       action: 'log',
-      label: 'View error log',
+      ariaLabel: `View error log for ${file.name}`,
       iconName: 'i-file',
+      className: 'btn btn--secondary btn--icon',
       folder,
       file,
     }));
   }
   if (folder !== 'posted') {
-    actions.append(actionButton({
+    actions.append(iconActionButton({
       action: 'delete',
-      label: 'Delete',
+      ariaLabel: `Delete ${file.name}`,
       iconName: 'i-trash',
-      className: 'btn btn--ghost btn--small btn--danger-text',
+      className: 'btn btn--ghost btn--icon btn--danger-text',
       folder,
       file,
     }));
   }
-  head.append(title);
+  head.append(title, sub);
   if (actions.childElementCount) head.appendChild(actions);
   card.appendChild(head);
 
@@ -510,10 +535,10 @@ function emptyCopy() {
   if (loadError) return ['Could not load the queue', loadError];
   const settings = loadSettings();
   if (!isGoogleConfigured(settings)) {
-    return ['Finish Google setup first', 'Add your Google Client ID and Drive root folder ID in Settings, then connect Google.'];
+    return ['Set up Google & Drive', 'Add Client ID & Folder ID in Settings.'];
   }
   if (!getAccessToken()) {
-    return ['Connect Google Drive', 'Tap Reconnect Google in the top bar, or hit Refresh here, to load your queue folders.'];
+    return ['Connect Google', 'Click refresh in the top bar to load the queue.'];
   }
   if (activeFilter === 'failed') return ['No failures', 'Nothing is waiting in failed/. Clips that fail to publish will appear here with their error log.'];
   if (activeFilter === 'posted') return ['No posted history yet', 'Published clips appear here after the poster moves them to posted/. They are kept for your records.'];
@@ -746,13 +771,13 @@ function updateWorkflowChrome() {
   badge.classList.remove('badge--ok', 'badge--warn', 'badge--neutral', 'badge--danger');
   if (!hasPat) {
     badge.classList.add('badge--neutral');
-    badge.textContent = 'No PAT saved';
+    badge.textContent = 'No PAT';
   } else if (!validRepo || !validWorkflow) {
     badge.classList.add('badge--warn');
-    badge.textContent = 'Check GitHub settings';
+    badge.textContent = 'Check config';
   } else {
     badge.classList.add('badge--ok');
-    badge.textContent = 'PAT saved';
+    badge.textContent = 'PAT ready';
   }
 
   if (button) {
@@ -789,23 +814,17 @@ function createRunItem(run) {
   }
 
   const main = make('div', 'run-item__main');
-  const title = make('div', 'run-item__title');
-  const number = run?.runNumber !== null && run?.runNumber !== undefined ? `#${run.runNumber} · ` : '';
-  title.appendChild(make('span', '', `${number}${run?.displayTitle || 'Workflow run'}`));
+  const num = make('span', 'run-item__num', run?.runNumber !== null && run?.runNumber !== undefined ? `#${run.runNumber}` : '—');
 
   const rawKey = String(run?.conclusion || run?.status || 'neutral').toLowerCase();
   const statusKey = STATUS_CLASSES.has(rawKey) ? rawKey : 'neutral';
   const pill = make('span', `run-status run-status--${statusKey}`);
   pill.append(make('span', 'run-status__dot'), document.createTextNode(prettyStatus(run?.conclusion || run?.status)));
-  title.appendChild(pill);
 
-  const metaParts = [];
-  if (run?.status) metaParts.push(`status: ${run.status}`);
-  if (run?.conclusion) metaParts.push(`conclusion: ${run.conclusion}`);
-  metaParts.push(formatWhen(run?.createdAt || run?.updatedAt));
-  const meta = make('div', 'run-item__meta', metaParts.join(' · '));
+  const title = make('span', 'run-item__title', run?.displayTitle || 'Workflow run');
+  const meta = make('span', 'run-item__meta', formatShortWhen(run?.createdAt || run?.updatedAt));
 
-  main.append(title, meta);
+  main.append(num, pill, title, meta);
   card.appendChild(main);
   if (safeUrl) card.appendChild(icon('i-external', 'icon run-item__link-icon'));
   return card;
@@ -828,10 +847,10 @@ function renderRuns() {
   if (!ready) {
     empty.hidden = false;
     empty.textContent = !hasPat
-      ? 'Save a GitHub PAT in Settings to see the latest five runs here.'
+      ? 'Add PAT in Settings to view recent runs.'
       : !validRepo
-        ? 'Fix the GitHub repository in Settings (owner/repo) to load workflow runs.'
-        : 'Fix the workflow filename in Settings (for example publish.yml) to load workflow runs.';
+        ? 'Fix repository in Settings (owner/repo).'
+        : 'Fix workflow filename in Settings (e.g. publish.yml).';
     return;
   }
   if (!runs.length) {

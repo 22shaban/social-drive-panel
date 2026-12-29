@@ -1,24 +1,35 @@
 # HANDOFF — social-drive-panel
 
-**Last updated:** 2026-12-29 10:08:28 UTC | 2026-12-29 15:38:28 IST
+**Last updated:** 2026-12-29 10:57:18 UTC | 2026-12-29 16:27:18 IST
 
 Read `AGENTS.md` and `PROJECT_CONTEXT.md` before making changes. This repository is **PUBLIC** — never commit OAuth Client IDs, PATs, secrets, or personal Drive folder IDs.
 
 ## Current state
 
-The zero-build static PWA is live on GitHub Pages and passed all local syntax, pure-helper, manifest, precache, secret-scan, and live HTTP checks. All four small alignment fixes (`footerCta`, single-newline hashtag separator, cleaned/truncated blank-title fallback, and `IG Done` badge parity) have been applied, the service worker cache was bumped to `social-drive-panel-shell-v3`, and continuity docs (`AGENTS.md`, `PROJECT_CONTEXT.md`, `HANDOFF.md`) have been added.
+The zero-build static PWA now defaults to a warm **off-white Light theme** (`#f6f6f4`) with a persistent Sun/Moon toggle to the flat dark theme (`#09090b`) via `sdp.theme.v1`, plus an icon-driven UI with trimmed text across Compose, Queue, and Settings. All 191 original DOM IDs, `localStorage` keys, form names, data attributes, and module exports are preserved. Changes are **uncommitted pending user review**.
 
 | Item | Status |
 | --- | --- |
 | Live URL | `https://22shaban.github.io/social-drive-panel/` (`status: "built"`, `https_enforced: true`, source `main` `/`) |
-| Baseline commit | `cda41b3` on `main` (this commit adds fixes, `sw.js` `v3`, and continuity docs) |
-| Service worker cache | `social-drive-panel-shell-v3` (bumped from `v2`) |
+| Working tree | Uncommitted light-mode & icon-driven redesign on top of `be1ced6` (`main`) — awaiting review before commit/push |
+| Service worker cache | `social-drive-panel-shell-v6` (bumped from `v5`; now calls `skipWaiting()` on install) |
+| Theme default & key | `light` (`#f6f6f4`), persisted in `localStorage` key `sdp.theme.v1` (applied early in `<head>` to prevent flashing) |
 | JavaScript syntax (`node --check`) | **8/8 passed** (`sw.js` + all 7 `js/*.js` files) |
-| Compose pure-helper checks | **Passed** (`buildDescriptionPreview`, `cleanFilenameToTitle`, `truncateTitle`, `buildSidecarPayload`) |
-| `manifest.webmanifest` | **Valid JSON** |
+| DOM ID preservation | **191/191 original IDs preserved** (+16 new: `themeToggleBtn` and 15 inline SVG sprite symbols; 0 dupes, 0 missing) |
+| `manifest.webmanifest` | **Valid JSON** (`#f6f6f4` theme/background) |
 | `sw.js` `APP_SHELL` precache paths | **16/16 present on disk** |
 | Icons | SVG (`icon.svg`, 2,663 B) + PNG (`icon-192.png` 192x192, `icon-512.png` 512x512, `icon-maskable-512.png` 512x512) |
-| Secret-pattern scan | **Clean** (only placeholder/validation references to `apps.googleusercontent.com`) |
+| Secret-pattern scan | **Clean** (0 matches across repo text files) |
+
+## Light mode + icon-driven redesign completed (2026-12-29)
+
+- **`styles.css` — off-white light default + dark alternate:** `:root` defaults to `--bg: #f6f6f4`, `--surface: #ffffff`, `--surface-2: #efefe9`, `--border: #e4e4e0`, `--border-strong: #d4d4d0`, `--text: #18181b`, `--muted: #6b6b70`, solid `#18181b`/`#fafafa` primary buttons, `#ffffff` + `#d4d4d0` secondary buttons, and crisp light status colors (`#16a34a`, `#d97706`, `#dc2626`). `:root[data-theme="dark"]` preserves the flat `#09090b` dark theme.
+- **`index.html` & `js/app.js` — theme toggle & top bar:** added `#themeToggleBtn` (Sun/Moon icon swap via CSS) persisted under `sdp.theme.v1`, plus an early `<head>` script to prevent flash of wrong theme. Shortened session badge text (`Connected · 59m`, `Expiring · 4m`, `Expired`, `Disconnected`) and converted `#reconnectBtn` to a compact refresh icon button (preserving `#reconnectBtnText` as `.visually-hidden`). Converted `#togglePatBtn` to an eye / eye-off icon toggle (`data-visible`).
+- **`index.html` & `js/compose.js` — icon-driven controls & trimmed copy:** added 15 outline SVG symbols (`i-sun`, `i-moon`, `i-layers`, `i-youtube`, `i-instagram`, `i-calendar`, `i-tag`, `i-bookmark`, `i-rocket`, `i-eye`, `i-eye-off`, `i-github`, `i-google`, `i-archive`, `i-frame`). Target control shows `All` / `YT` / `IG` with icons (values `post-all`/`youtube`/`instagram` unchanged). Added icons to spec pills (`Short OK` / `Reel OK`), collapsed `<details>` headers (`YouTube`, `Instagram`, `Schedule`), preset buttons (`Apply`, bookmark icon `Save`, trash icon `Delete`), upload buttons (`Upload` cloud icon, `Publish` rocket icon), and Settings headings (`Google`, `GitHub`, `Backup & Data`, `Install`). Trimmed helper prose across Compose, Queue, and Settings.
+- **`sw.js`, `js/app.js` — stale-cache root-cause fix (`v6`):** Playwright confirmed `#themeToggleBtn` and `#setupNudgeText` already worked on a clean cache (`rgb(246, 246, 244)` <-> `rgb(9, 9, 11)`, Sun/Moon swap, persistence across reload). The stale-behavior report came from an older active service worker (`v3`/`v4`) serving cache-first `js/app.js` and `styles.css` against newer `index.html` because `sw.js` did not call `self.skipWaiting()` on install. Bumped `CACHE_NAME` to `social-drive-panel-shell-v6`, added `await self.skipWaiting()` in `install`, and called `reg.update()` after registration in `js/app.js`.
+- **`styles.css` — mobile & Settings polish spotted by Playwright:** switched `.upload-dock` to `position: static` on mobile (`< 960px`) so it no longer floats over Hashtags (stays `sticky; bottom: 0` on desktop), added bottom padding on `.app-main`, added divider/spacing under Settings heading, and set `#installAppBtn { align-self: flex-start }`.
+- **`js/queue.js` — trimmed remaining notice copy:** shortened `updateSetupNotice`, `emptyCopy`, and `renderRuns` fallback messages (`Set up Google & Drive in Settings`, `Add PAT in Settings to view recent runs.`).
+- **Playwright MCP verification (`localhost:8000`):** zero console errors/warnings; confirmed Light default (`rgb(246, 246, 244)`), Dark toggle (`data-theme="dark"`, `rgb(9, 9, 11)`, Sun icon, `meta[name="theme-color"]="#09090b"`), Dark persistence on reload via `sdp.theme.v1`, clean toggle back to Light, active `social-drive-panel-shell-v6` cache, and zero horizontal overflow on desktop (`1280×800`) and mobile (`390×844`) across Compose, Queue, and Settings.
 
 ## Drift fixes completed (2026-12-29)
 

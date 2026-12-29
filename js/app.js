@@ -34,9 +34,10 @@ import { initQueue } from './queue.js';
 
 const $ = (id) => document.getElementById(id);
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const THEME_STORAGE_KEY = 'sdp.theme.v1';
 const VIEW_META = Object.freeze({
-  compose: { eyebrow: 'Compose', title: 'Upload & Compose' },
-  queue: { eyebrow: 'Monitor', title: 'Queue & History' },
+  compose: { eyebrow: 'Compose', title: 'Compose' },
+  queue: { eyebrow: 'Monitor', title: 'Queue' },
   settings: { eyebrow: 'Configure', title: 'Settings' },
 });
 const DRIVE_FOLDER_ORDER = ['post-all', 'youtube', 'instagram', 'posted', 'failed'];
@@ -252,6 +253,47 @@ function bindNavigation() {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Theme toggle (light off-white default, dark alternate)                     */
+/* -------------------------------------------------------------------------- */
+
+function getStoredTheme() {
+  try {
+    return localStorage.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
+function applyTheme(theme, { persist = false } = {}) {
+  const next = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', next === 'dark' ? '#09090b' : '#f6f6f4');
+  const button = $('themeToggleBtn');
+  if (button) {
+    const label = next === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    button.setAttribute('aria-pressed', next === 'dark' ? 'true' : 'false');
+  }
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage quota/privacy mode failures.
+    }
+  }
+}
+
+function bindThemeToggle() {
+  applyTheme(getStoredTheme(), { persist: false });
+  $('themeToggleBtn')?.addEventListener('click', () => {
+    const current = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    applyTheme(current === 'dark' ? 'light' : 'dark', { persist: true });
+  });
+}
+
+/* -------------------------------------------------------------------------- */
 /* Google session badge                                                       */
 /* -------------------------------------------------------------------------- */
 
@@ -261,7 +303,8 @@ function formatRemaining(seconds) {
   const minutes = Math.floor((total % 3600) / 60);
   const secs = total % 60;
   if (hours > 0) return `${hours}h ${String(minutes).padStart(2, '0')}m`;
-  return `${minutes}:${String(secs).padStart(2, '0')}`;
+  if (minutes > 0) return `${minutes}m`;
+  return `${secs}s`;
 }
 
 function renderSession(session = getSessionState()) {
@@ -281,7 +324,7 @@ function renderSession(session = getSessionState()) {
 
   if (state.reconnectBusy) {
     badge.classList.add('session-badge--idle');
-    badgeText.textContent = 'Connecting to Google…';
+    badgeText.textContent = 'Connecting…';
     badge.title = 'Waiting for Google sign-in';
     return;
   }
@@ -291,16 +334,16 @@ function renderSession(session = getSessionState()) {
     const remaining = formatRemaining(session.secondsRemaining);
     badge.classList.add(`session-badge--${status}`);
     badgeText.textContent = status === 'expiring'
-      ? `Google expires in ${remaining}`
-      : `Google connected · ${remaining} left`;
+      ? `Expiring · ${remaining}`
+      : `Connected · ${remaining}`;
     badge.title = `Drive access token active · expires at ${formatClock(session.expiresAt)}`;
   } else if (status === 'expired') {
     badge.classList.add('session-badge--expired');
-    badgeText.textContent = 'Google session expired';
-    badge.title = 'The Drive access token expired. Click Reconnect Google.';
+    badgeText.textContent = 'Expired';
+    badge.title = 'The Drive access token expired. Click reconnect.';
   } else {
     badge.classList.add('session-badge--idle');
-    badgeText.textContent = 'Google disconnected';
+    badgeText.textContent = 'Disconnected';
     badge.title = 'No Google Drive access token in memory';
   }
 }
@@ -366,8 +409,10 @@ function setPatVisibility(show) {
   const button = $('togglePatBtn');
   if (!input || !button) return;
   input.type = show ? 'text' : 'password';
-  button.textContent = show ? 'Hide' : 'Show';
-  button.setAttribute('aria-label', show ? 'Hide GitHub PAT' : 'Show GitHub PAT');
+  const label = show ? 'Hide GitHub PAT' : 'Show GitHub PAT';
+  button.dataset.visible = show ? 'true' : 'false';
+  button.setAttribute('aria-label', label);
+  button.title = label;
   button.setAttribute('aria-pressed', show ? 'true' : 'false');
 }
 
@@ -466,11 +511,11 @@ function updateSetupNudge(settings = loadSettings()) {
   nudge.hidden = configured;
   if (configured) return;
   const missing = [];
-  if (!settings.googleClientId) missing.push('Google Client ID');
-  if (!settings.rootFolderId) missing.push('Drive Root Folder ID');
+  if (!settings.googleClientId) missing.push('Client ID');
+  if (!settings.rootFolderId) missing.push('Folder ID');
   text.textContent = missing.length >= 2
-    ? 'Add your Google Client ID and Drive Root Folder ID in Settings. It takes about a minute.'
-    : `Add your ${missing[0] || 'Google settings'} in Settings to enable Drive uploads.`;
+    ? 'Set up Google & Drive in Settings'
+    : `Add ${missing[0] || 'Google settings'} in Settings`;
 }
 
 function updateLocalDataSummary(settings = loadSettings()) {
@@ -790,7 +835,9 @@ function bindInstall() {
 function registerServiceWorker() {
   if (swRegistered || !('serviceWorker' in navigator)) return;
   swRegistered = true;
-  navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch((error) => {
+  navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).then((reg) => {
+    reg.update().catch(() => {});
+  }).catch((error) => {
     console.warn('Service worker registration failed:', error);
   });
 }
@@ -813,6 +860,7 @@ function bindUploadGuard() {
 /* -------------------------------------------------------------------------- */
 
 function boot() {
+  bindThemeToggle();
   bindConfirmDialog();
   bindNavigation();
   bindSession();

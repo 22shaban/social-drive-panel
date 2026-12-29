@@ -34,9 +34,9 @@ export const IG_MIN_SECONDS = 3;
 export const IG_MAX_SECONDS = 900;
 
 export const TARGET_HINTS = Object.freeze({
-  'post-all': 'The video and its JSON sidecar land in post-all/. The poster publishes to both platforms.',
-  youtube: 'The video and its JSON sidecar land in youtube/. The poster publishes to YouTube only.',
-  instagram: 'The video and its JSON sidecar land in instagram/. The poster publishes to Instagram only.',
+  'post-all': 'post-all/ · YT + IG',
+  youtube: 'youtube/ · YT',
+  instagram: 'instagram/ · IG',
 });
 
 export const DISPATCH_ONLY_BY_FOLDER = Object.freeze({
@@ -135,25 +135,25 @@ export function analyzeVideoMetadata(meta) {
   const ytEligible = ytReasons.length === 0;
   const youtube = {
     eligible: ytEligible,
-    title: ytEligible ? 'Short Eligible' : 'Regular Video',
+    title: ytEligible ? 'Short OK' : 'Regular',
     detail: ytEligible
-      ? `${aspect} · ${formatDuration(duration)}. YouTube will treat this as a Short.`
-      : `${ytReasons.join('; ')}. YouTube will upload it as a regular video.`,
+      ? `${aspect} · ${formatDuration(duration)}`
+      : ytReasons.join('; '),
     tone: ytEligible ? 'ok' : 'warn',
   };
 
   const igReasons = [];
-  if (!isReelFormat(name, meta?.type)) igReasons.push('format must be MP4 or MOV');
-  if (size > IG_MAX_BYTES) igReasons.push(`${formatBytes(size)} is over the 300 MB limit`);
-  if (duration < IG_MIN_SECONDS) igReasons.push(`${formatDuration(duration)} is shorter than the 3s minimum`);
-  if (duration > IG_MAX_SECONDS) igReasons.push(`${formatDuration(duration)} is longer than the 15-minute limit`);
+  if (!isReelFormat(name, meta?.type)) igReasons.push('MP4/MOV only');
+  if (size > IG_MAX_BYTES) igReasons.push(`${formatBytes(size)} > 300 MB`);
+  if (duration < IG_MIN_SECONDS) igReasons.push(`${formatDuration(duration)} < 3s`);
+  if (duration > IG_MAX_SECONDS) igReasons.push(`${formatDuration(duration)} > 15m`);
   const igOk = igReasons.length === 0;
   const instagram = {
     eligible: igOk,
-    title: igOk ? 'Reel Specs OK' : 'Reel Specs Warning',
+    title: igOk ? 'Reel OK' : 'Check specs',
     detail: igOk
-      ? `${formatBytes(size)} · ${formatDuration(duration)} · MP4/MOV within 3–900s and 300 MB.`
-      : `${igReasons.join('; ')}.`,
+      ? `${formatBytes(size)} · ${formatDuration(duration)}`
+      : igReasons.join('; '),
     tone: igOk ? 'ok' : 'warn',
   };
 
@@ -557,9 +557,9 @@ function updateCapturedInfo(ms) {
   const info = $('capturedFrameInfo');
   if (!info) return;
   if (ms === null || ms === undefined) {
-    info.textContent = 'Pause on a frame you like, then capture its time as thumb_offset.';
+    info.textContent = 'Pause to capture';
   } else {
-    info.textContent = `thumb_offset = ${ms} ms (${formatDuration(ms / 1000)} into the clip).`;
+    info.textContent = `${ms} ms (${formatDuration(ms / 1000)})`;
   }
 }
 
@@ -627,12 +627,12 @@ function updateSchedulePreviews() {
   ytOut.classList.remove('is-empty', 'is-warn');
   if (!ytIso) {
     ytOut.classList.add('is-empty');
-    ytOut.textContent = 'Leave empty to publish as soon as the workflow runs';
+    ytOut.textContent = 'Immediate';
   } else if (new Date(ytIso).getTime() > now) {
-    ytOut.textContent = `YouTube publish_at = ${ytIso}. The poster keeps the video private until this UTC time.`;
+    ytOut.textContent = `${ytIso} (private until release)`;
   } else {
     ytOut.classList.add('is-warn');
-    ytOut.textContent = `${ytIso} is in the past. The poster ignores it and uses the privacy selected above.`;
+    ytOut.textContent = `${ytIso} is past · ignored`;
   }
 
   const gateInput = $('earliestPublish');
@@ -641,12 +641,12 @@ function updateSchedulePreviews() {
   gateOut.classList.remove('is-empty', 'is-warn');
   if (!gateIso) {
     gateOut.classList.add('is-empty');
-    gateOut.textContent = 'No hold: the next workflow run can publish this item.';
+    gateOut.textContent = 'No hold';
   } else if (new Date(gateIso).getTime() > now) {
-    gateOut.textContent = `Earliest publish = ${gateIso}. Before then the poster skips this whole video.`;
+    gateOut.textContent = `Hold until ${gateIso}`;
   } else {
     gateOut.classList.add('is-warn');
-    gateOut.textContent = `${gateIso} is in the past, so the hold has expired and the next run can publish this item.`;
+    gateOut.textContent = `${gateIso} is past · expired`;
   }
 }
 
@@ -832,13 +832,13 @@ function updateReadyNote() {
     return;
   }
   if (!videoFile) {
-    note.textContent = 'Choose a video to get started.';
+    note.textContent = 'Select a clip';
     return;
   }
   const folder = getTargetFolder();
-  let text = `Ready: ${videoFile.name} → ${folder}/, with sidecar ${sidecarBaseName(videoFile.name)}`;
-  if (!videoMeta) text += ' (format checks unavailable)';
-  note.textContent = `${text}.`;
+  let text = `${videoFile.name} → ${folder}/`;
+  if (!videoMeta) text += ' (no checks)';
+  note.textContent = text;
 }
 
 function refreshSettings() {
@@ -849,11 +849,9 @@ function refreshSettings() {
   $('uploadPublishBtn').disabled = uploading || !videoFile || !hasPat;
   const folder = getTargetFolder();
   $('publishNowHint').textContent = hasPat
-    ? `Ready: after both files upload, dispatches ${settings.workflowFile || 'publish.yml'} with dry_run=false, only=${DISPATCH_ONLY_BY_FOLDER[folder]} and max_videos=3.`
-    : 'Add a fine-grained GitHub PAT in Settings to unlock “Upload & Trigger Publish Now”.';
-  if (!videoFile) $('publishNowHint').textContent = hasPat
-    ? 'GitHub PAT found. Choose a video to unlock “Upload & Trigger Publish Now”.'
-    : $('publishNowHint').textContent;
+    ? `${settings.workflowFile || 'publish.yml'} · ${DISPATCH_ONLY_BY_FOLDER[folder]} · max 3`
+    : 'PAT needed to publish';
+  if (!videoFile && hasPat) $('publishNowHint').textContent = 'Select a clip to publish';
   updateReadyNote();
 }
 

@@ -1,17 +1,26 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Social Drive Panel</title>
   <meta name="description" content="Private, card-free control panel for the social-drive-poster automation. Compose a post, upload video + sidecar to Google Drive, and trigger GitHub Actions.">
-  <meta name="theme-color" content="#070b16">
-  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#f6f6f4">
+  <meta name="color-scheme" content="light dark">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Drive Panel">
+
+  <script>
+    try {
+      var t = localStorage.getItem('sdp.theme.v1') === 'dark' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = t;
+      var m = document.querySelector('meta[name="theme-color"]');
+      if (m) m.setAttribute('content', t === 'dark' ? '#09090b' : '#f6f6f4');
+    } catch (e) {}
+  </script>
 
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
@@ -26,7 +35,7 @@
 <body>
   <a class="skip-link" href="#mainContent">Skip to content</a>
 
-  <!-- Inline icon sprite: no external icon font or CDN. -->
+  <!-- Inline 16px outline icon sprite: zero external icon libraries. -->
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
     <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/></symbol>
     <symbol id="i-compose" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></symbol>
@@ -50,13 +59,29 @@
     <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v8.8A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5v-11Z"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".8" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-install" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.8" width="10" height="18.4" rx="2.4"/><path d="M11 18.2h2"/><path d="M12 7v6"/><path d="m9.6 9.4 2.4-2.4 2.4 2.4"/></symbol>
+    <!-- New minimal outline icons -->
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2"/><path d="M12 19.5v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2.5 12h2"/><path d="M19.5 12h2"/><path d="m4.9 19.1 1.4-1.4"/><path d="m17.7 6.3 1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.2 14.5A8.2 8.2 0 1 1 9.5 3.8a6.6 6.6 0 0 0 10.7 10.7Z"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.5 9 4.5-9 4.5-9-4.5 9-4.5Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16 9 4.5 9-4.5"/></symbol>
+    <symbol id="i-youtube" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="3.5"/><path d="m10 9.2 5.2 2.8-5.2 2.8V9.2Z"/></symbol>
+    <symbol id="i-instagram" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><circle cx="12" cy="12" r="3.8"/><circle cx="17.2" cy="6.8" r=".8" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3.5v3"/><path d="M16 3.5v3"/><path d="M3.5 9.8h17"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.6 3.5H5a1.5 1.5 0 0 0-1.5 1.5v7.6a1.5 1.5 0 0 0 .4 1.1l7.4 7.4a1.5 1.5 0 0 0 2.1 0l7.6-7.6a1.5 1.5 0 0 0 0-2.1L13.7 3.9a1.5 1.5 0 0 0-1.1-.4Z"/><circle cx="8" cy="8" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5v16l-6-4-6 4v-16Z"/></symbol>
+    <symbol id="i-rocket" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.2c3-.8 5.2-.2 5.2-.2s.6 2.2-.2 5.2c-.8 2.9-3.1 5.2-5.4 6.6L8.2 9.9c1.4-2.3 3.7-4.6 6.3-5.7Z"/><path d="m8.2 9.9-3.2.8L3.5 13l4 1"/><path d="m14.1 15.8-.8 3.2L11 20.5l-1-4"/><circle cx="14.5" cy="9.5" r="1.2"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3 21 21"/><path d="M10.6 5.7A9.4 9.4 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17.5 17.5 0 0 1-3.2 4.1"/><path d="M6.6 6.6C4.2 8.2 2.5 12 2.5 12s3.5 6.5 9.5 6.5a9.4 9.4 0 0 0 3.7-.7"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></symbol>
+    <symbol id="i-google" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.8 9h16.4"/><path d="M3.8 15h16.4"/><path d="M12 3.5a13 13 0 0 1 0 17"/><path d="M12 3.5a13 13 0 0 0 0 17"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="4" rx="1"/><path d="M5 8.5v9.5a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V8.5"/><path d="M10 12.5h4"/></symbol>
+    <symbol id="i-frame" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.5"/><path d="m20.5 15.5-5-4.5-6.5 6.5"/></symbol>
   </svg>
 
   <div class="app-shell">
     <!-- Desktop sidebar -->
     <aside class="sidebar" aria-label="Social Drive Panel">
       <a class="brand" href="#compose" data-view-link="compose" aria-label="Social Drive Panel home">
-        <img class="brand__mark" src="./icons/icon.svg" alt="" width="44" height="44">
+        <img class="brand__mark" src="./icons/icon.svg" alt="" width="24" height="24">
         <span class="brand__copy">
           <strong>Drive Panel</strong>
           <span>social-drive-poster</span>
@@ -66,43 +91,41 @@
       <nav class="nav nav--desktop" aria-label="Primary">
         <button type="button" class="nav-item is-active" data-view-target="compose" aria-current="page">
           <svg class="icon" aria-hidden="true"><use href="#i-compose"></use></svg>
-          <span class="nav-item__text"><strong>Compose</strong><small>Upload &amp; metadata</small></span>
+          <span class="nav-item__text"><strong>Compose</strong></span>
         </button>
         <button type="button" class="nav-item" data-view-target="queue">
           <svg class="icon" aria-hidden="true"><use href="#i-queue"></use></svg>
-          <span class="nav-item__text"><strong>Queue</strong><small>Drive &amp; Actions</small></span>
+          <span class="nav-item__text"><strong>Queue</strong></span>
         </button>
         <button type="button" class="nav-item" data-view-target="settings">
           <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg>
-          <span class="nav-item__text"><strong>Settings</strong><small>Setup &amp; backup</small></span>
+          <span class="nav-item__text"><strong>Settings</strong></span>
         </button>
       </nav>
 
       <div class="sidebar-foot">
-        <div class="sidebar-foot__card">
-          <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
-          <div>
-            <strong>Local-only by design</strong>
-            <span>Keys and tokens live in this browser. Nothing is committed to the public repo.</span>
-          </div>
-        </div>
+        <span class="heading-with-icon"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-shield"></use></svg>Local-only</span>
       </div>
     </aside>
 
     <div class="app-main">
       <header class="topbar">
         <div class="topbar__title">
-          <span class="eyebrow" id="viewEyebrow">Compose</span>
+          <span id="viewEyebrow" class="eyebrow" hidden>Compose</span>
           <h1 id="viewTitle">Upload &amp; Compose</h1>
         </div>
         <div class="session-cluster">
           <span id="sessionBadge" class="session-badge session-badge--idle" role="status" aria-live="polite" title="Google Drive session">
             <span class="session-badge__dot" aria-hidden="true"></span>
-            <span id="sessionBadgeText">Google disconnected</span>
+            <span id="sessionBadgeText">Disconnected</span>
           </span>
-          <button id="reconnectBtn" type="button" class="btn btn--primary btn--small" title="Request a fresh Google Drive access token">
-            <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
-            <span id="reconnectBtnText">Reconnect Google</span>
+          <button id="reconnectBtn" type="button" class="btn btn--secondary btn--icon" aria-label="Reconnect Google" title="Reconnect Google">
+            <svg class="icon icon--sm" aria-hidden="true"><use href="#i-refresh"></use></svg>
+            <span id="reconnectBtnText" class="visually-hidden">Reconnect Google</span>
+          </button>
+          <button id="themeToggleBtn" type="button" class="btn btn--secondary btn--icon" aria-label="Switch to dark theme" title="Switch to dark theme">
+            <svg class="icon icon--sm theme-icon--moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+            <svg class="icon icon--sm theme-icon--sun" aria-hidden="true"><use href="#i-sun"></use></svg>
           </button>
         </div>
       </header>
@@ -110,208 +133,179 @@
       <main id="mainContent" class="content" tabindex="-1">
         <!-- ============================================================ COMPOSE -->
         <section id="view-compose" class="view" data-view="compose" aria-labelledby="composeHeading">
-          <div class="view-heading">
-            <div>
-              <span class="eyebrow">Step 1 · Package</span>
-              <h2 id="composeHeading">Turn a clip into a queued post</h2>
-              <p>Drop a video, tune its sidecar metadata, then send both straight to your Drive queue.</p>
-            </div>
-          </div>
+          <h2 id="composeHeading" class="visually-hidden">Compose post</h2>
 
           <div id="setupNudge" class="banner banner--warn" hidden>
             <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
             <div class="banner__body">
-              <strong>Finish setup to start uploading</strong>
-              <span id="setupNudgeText">Add your Google Client ID and Drive root folder ID in Settings. It takes about a minute.</span>
+              <strong id="setupNudgeText">Set up Google &amp; Drive in Settings</strong>
             </div>
-            <button type="button" class="btn btn--secondary btn--small" data-view-link="settings">Open Settings</button>
+            <button type="button" class="btn btn--secondary btn--small" data-view-link="settings">
+              <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg>
+              Settings
+            </button>
           </div>
 
           <div class="compose-grid">
-            <!-- Left column: source video + target folder -->
-            <div class="stack">
-              <section class="card" aria-labelledby="videoCardTitle">
-                <div class="card-head">
-                  <h3 id="videoCardTitle"><span class="step-num">1</span> Choose a video</h3>
-                  <span class="pill-note">MP4 or MOV</span>
-                </div>
+            <!-- Left column: video dropzone, preview, spec pills, frame capture -->
+            <div class="compose-media-pane">
+              <h3 id="videoCardTitle" class="visually-hidden">Video</h3>
+              <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Choose or drop an MP4 or MOV video">
+                <input id="videoInput" class="visually-hidden" type="file" accept=".mp4,.mov,video/mp4,video/quicktime">
+                <span class="dropzone__icon" aria-hidden="true">
+                  <svg class="icon"><use href="#i-upload"></use></svg>
+                </span>
+                <span class="dropzone__copy">
+                  <strong id="dropzoneTitle">Drop MP4 / MOV</strong>
+                  <span id="dropzoneSubtitle">9:16 or 1:1 · ≤ 300 MB</span>
+                </span>
+                <span class="btn btn--secondary btn--small dropzone__btn">
+                  <svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg>
+                  Browse
+                </span>
+              </div>
 
-                <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Choose or drop an MP4 or MOV video">
-                  <input id="videoInput" class="visually-hidden" type="file" accept=".mp4,.mov,video/mp4,video/quicktime">
-                  <span class="dropzone__icon" aria-hidden="true">
-                    <svg class="icon icon--lg"><use href="#i-upload"></use></svg>
+              <div id="videoStage" class="video-stage" hidden>
+                <video id="videoPreview" class="video-preview" controls playsinline preload="metadata"></video>
+              </div>
+
+              <dl id="mediaMeta" class="media-facts" hidden>
+                <div class="fact">
+                  <dt>Res</dt>
+                  <dd id="metaResolution">—</dd>
+                </div>
+                <div class="fact">
+                  <dt>Ratio</dt>
+                  <dd id="metaAspect">—</dd>
+                </div>
+                <div class="fact">
+                  <dt>Time</dt>
+                  <dd id="metaDuration">—</dd>
+                </div>
+                <div class="fact">
+                  <dt>Size</dt>
+                  <dd id="metaSize">—</dd>
+                </div>
+              </dl>
+
+              <div id="formatBadges" class="format-badges" hidden>
+                <div id="ytFormatBadge" class="format-badge format-badge--neutral">
+                  <svg class="icon format-badge__icon" aria-hidden="true"><use href="#i-youtube"></use></svg>
+                  <span class="format-badge__body">
+                    <span class="format-badge__kicker">YT</span>
+                    <strong id="ytFormatTitle">Short</strong>
+                    <span id="ytFormatDetail" class="format-badge__detail">Checking…</span>
                   </span>
-                  <span class="dropzone__copy">
-                    <strong id="dropzoneTitle">Drop your clip here</strong>
-                    <span id="dropzoneSubtitle">or tap to browse. Videos stay on this device until you upload.</span>
+                </div>
+                <div id="igFormatBadge" class="format-badge format-badge--neutral">
+                  <svg class="icon format-badge__icon" aria-hidden="true"><use href="#i-instagram"></use></svg>
+                  <span class="format-badge__body">
+                    <span class="format-badge__kicker">IG</span>
+                    <strong id="igFormatTitle">Reel</strong>
+                    <span id="igFormatDetail" class="format-badge__detail">Checking…</span>
                   </span>
-                  <span class="btn btn--secondary btn--small dropzone__btn">Choose file</span>
                 </div>
-                <p class="hint">Ideal Instagram Reel: MP4/MOV, 3–900 seconds, up to 300 MB. YouTube Shorts: vertical 9:16 or square 1:1, up to 180 seconds.</p>
+              </div>
 
-                <div id="videoStage" class="video-stage" hidden>
-                  <video id="videoPreview" class="video-preview" controls playsinline preload="metadata"></video>
+              <div id="frameRow" class="frame-row" hidden>
+                <div class="frame-row__copy">
+                  <strong><svg class="icon icon--sm" aria-hidden="true"><use href="#i-frame"></use></svg>Cover</strong>
+                  <span id="capturedFrameInfo" class="hint">Pause to capture</span>
                 </div>
-
-                <dl id="mediaMeta" class="media-facts" hidden>
-                  <div class="fact">
-                    <dt>Resolution</dt>
-                    <dd id="metaResolution">—</dd>
-                  </div>
-                  <div class="fact">
-                    <dt>Aspect ratio</dt>
-                    <dd id="metaAspect">—</dd>
-                  </div>
-                  <div class="fact">
-                    <dt>Duration</dt>
-                    <dd id="metaDuration">—</dd>
-                  </div>
-                  <div class="fact">
-                    <dt>File size</dt>
-                    <dd id="metaSize">—</dd>
-                  </div>
-                </dl>
-
-                <div id="formatBadges" class="format-badges" hidden>
-                  <div id="ytFormatBadge" class="format-badge format-badge--neutral">
-                    <span class="format-badge__icon" aria-hidden="true"><svg class="icon"><use href="#i-play"></use></svg></span>
-                    <span class="format-badge__body">
-                      <span class="format-badge__kicker">YouTube</span>
-                      <strong id="ytFormatTitle">Waiting for video</strong>
-                      <span id="ytFormatDetail">Short eligibility appears here.</span>
-                    </span>
-                  </div>
-                  <div id="igFormatBadge" class="format-badge format-badge--neutral">
-                    <span class="format-badge__icon" aria-hidden="true"><svg class="icon"><use href="#i-sparkle"></use></svg></span>
-                    <span class="format-badge__body">
-                      <span class="format-badge__kicker">Instagram</span>
-                      <strong id="igFormatTitle">Waiting for video</strong>
-                      <span id="igFormatDetail">Reel spec checks appear here.</span>
-                    </span>
-                  </div>
-                </div>
-
-                <div id="frameRow" class="frame-row" hidden>
-                  <div class="frame-row__copy">
-                    <strong>Cover timestamp <span class="pill-note">Reels</span></strong>
-                    <span id="capturedFrameInfo" class="hint">Pause on a frame you like, then capture its time as <code>thumb_offset</code>.</span>
-                  </div>
-                  <button id="captureFrameBtn" type="button" class="btn btn--secondary btn--small">
-                    <svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg>
-                    Capture current frame timestamp
-                  </button>
-                </div>
-              </section>
-
-              <section class="card" aria-labelledby="targetCardTitle">
-                <div class="card-head">
-                  <h3 id="targetCardTitle"><span class="step-num">2</span> Pick a Drive folder</h3>
-                  <span class="pill-note">SocialAutoPost / …</span>
-                </div>
-                <div class="target-grid" role="radiogroup" aria-label="Target Drive folder">
-                  <label class="target-option">
-                    <input type="radio" name="targetFolder" value="post-all" checked>
-                    <span class="target-option__top">
-                      <span class="target-option__name">post-all</span>
-                      <span class="target-option__pill">Both</span>
-                    </span>
-                    <span class="target-option__desc">YouTube + Instagram</span>
-                  </label>
-                  <label class="target-option">
-                    <input type="radio" name="targetFolder" value="youtube">
-                    <span class="target-option__top">
-                      <span class="target-option__name">youtube</span>
-                      <span class="target-option__pill">Shorts</span>
-                    </span>
-                    <span class="target-option__desc">YouTube only</span>
-                  </label>
-                  <label class="target-option">
-                    <input type="radio" name="targetFolder" value="instagram">
-                    <span class="target-option__top">
-                      <span class="target-option__name">instagram</span>
-                      <span class="target-option__pill">Reels</span>
-                    </span>
-                    <span class="target-option__desc">Instagram only</span>
-                  </label>
-                </div>
-                <p id="targetHint" class="hint target-hint">The video and its JSON sidecar land in <code>post-all/</code>. The poster publishes to both platforms.</p>
-              </section>
+                <button id="captureFrameBtn" type="button" class="btn btn--secondary btn--small">
+                  <svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg>
+                  Capture
+                </button>
+              </div>
             </div>
 
-            <!-- Right column: presets + metadata -->
-            <div class="stack">
-              <section class="card preset-bar" aria-labelledby="presetTitle">
-                <div class="preset-bar__head">
-                  <div>
-                    <h3 id="presetTitle">Channel preset</h3>
-                    <p class="hint">Applies folder, hashtags, category, tags, footer CTA and toggles.</p>
+            <!-- Right column: target segmented control, preset bar, metadata, sticky upload bar -->
+            <div class="compose-editor-pane">
+              <div class="compose-top-bar">
+                <div class="target-row">
+                  <span id="targetCardTitle" class="target-label">Target</span>
+                  <div class="target-grid" role="radiogroup" aria-label="Target Drive folder">
+                    <label class="target-option" title="post-all (YouTube + Instagram)">
+                      <input type="radio" name="targetFolder" value="post-all" checked>
+                      <svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>
+                      <span class="target-option__name">All</span>
+                    </label>
+                    <label class="target-option" title="youtube (YouTube only)">
+                      <input type="radio" name="targetFolder" value="youtube">
+                      <svg class="icon" aria-hidden="true"><use href="#i-youtube"></use></svg>
+                      <span class="target-option__name">YT</span>
+                    </label>
+                    <label class="target-option" title="instagram (Instagram only)">
+                      <input type="radio" name="targetFolder" value="instagram">
+                      <svg class="icon" aria-hidden="true"><use href="#i-instagram"></use></svg>
+                      <span class="target-option__name">IG</span>
+                    </label>
                   </div>
-                  <button id="savePresetBtn" type="button" class="btn btn--ghost btn--small">
-                    <svg class="icon" aria-hidden="true"><use href="#i-sparkle"></use></svg>
-                    Save current
-                  </button>
                 </div>
+                <span id="targetHint" class="target-hint">post-all/</span>
+              </div>
+
+              <div class="preset-bar" aria-labelledby="presetTitle">
+                <span id="presetTitle" class="preset-bar__label">
+                  <svg class="icon icon--sm" aria-hidden="true"><use href="#i-sparkle"></use></svg>
+                  Preset
+                </span>
                 <div class="preset-controls">
                   <label class="visually-hidden" for="presetSelect">Channel preset</label>
                   <select id="presetSelect" class="input select"></select>
                   <button id="applyPresetBtn" type="button" class="btn btn--secondary btn--small">Apply</button>
-                  <button id="deletePresetBtn" type="button" class="btn btn--ghost btn--small btn--danger-text" title="Delete selected preset">
+                  <button id="savePresetBtn" type="button" class="btn btn--ghost btn--icon" title="Save preset" aria-label="Save preset">
+                    <svg class="icon" aria-hidden="true"><use href="#i-bookmark"></use></svg>
+                  </button>
+                  <button id="deletePresetBtn" type="button" class="btn btn--ghost btn--icon btn--danger-text" title="Delete selected preset" aria-label="Delete selected preset">
                     <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
-                    Delete
                   </button>
                 </div>
-              </section>
+              </div>
 
-              <form id="composeForm" class="card metadata-card" autocomplete="off" novalidate>
-                <div class="card-head">
-                  <h3><span class="step-num">3</span> Sidecar metadata</h3>
-                  <span class="pill-note" title="Matches the social-drive-poster rich JSON sidecar schema">publish.json</span>
-                </div>
-
+              <form id="composeForm" class="metadata-card" autocomplete="off" novalidate>
                 <div class="form-section">
                   <div class="field">
                     <div class="label-row">
                       <label for="titleInput">Title</label>
                       <span id="titleCounter" class="counter">0 / 100</span>
                     </div>
-                    <input id="titleInput" class="input" type="text" placeholder="A short, punchy title" autocomplete="off">
+                    <input id="titleInput" class="input" type="text" placeholder="Short YouTube title (blank uses filename)" autocomplete="off">
                     <p id="titleError" class="error-text" hidden></p>
-                    <p class="hint">Used for YouTube. The poster auto-truncates anything over 100 characters.</p>
                   </div>
 
                   <div class="field">
                     <div class="label-row">
-                      <label for="descriptionInput">Description / Caption</label>
+                      <label for="descriptionInput">Caption</label>
                       <span class="counter-group">
                         <span id="igDescCounter" class="counter counter--ig">0 / 2200 IG</span>
                         <span id="ytDescCounter" class="counter counter--yt">0 / 5000 YT</span>
                       </span>
                     </div>
-                    <textarea id="descriptionInput" class="input textarea" rows="5" placeholder="Write the base caption. Hashtags from the chips below are appended automatically."></textarea>
+                    <textarea id="descriptionInput" class="input textarea" rows="5" placeholder="Caption (IG gets 5 hashtags, YT gets all)"></textarea>
                     <div id="captionWarnings" class="warning-list" hidden></div>
-                    <p class="hint">Counters include hashtags appended to the base text. Instagram gets the first 5 hashtags; YouTube gets all of them.</p>
                   </div>
 
                   <div class="field">
                     <div class="label-row">
-                      <label for="hashtagInput">Hashtags</label>
+                      <label for="hashtagInput"><svg class="icon" aria-hidden="true"><use href="#i-tag"></use></svg>Hashtags</label>
                       <span id="hashtagCounter" class="counter">0 / 5</span>
                     </div>
                     <div class="chip-input-row">
-                      <input id="hashtagInput" class="input" type="text" placeholder="gta6" autocomplete="off" autocapitalize="none" spellcheck="false">
-                      <button id="addHashtagBtn" type="button" class="btn btn--secondary">Add</button>
+                      <input id="hashtagInput" class="input" type="text" placeholder="tag (Enter or comma)" autocomplete="off" autocapitalize="none" spellcheck="false">
+                      <button id="addHashtagBtn" type="button" class="btn btn--secondary btn--small">Add</button>
                     </div>
                     <div id="hashtagChips" class="chips" aria-live="polite"></div>
                     <p id="hashtagWarning" class="warning-text" hidden></p>
-                    <p class="hint">Press Enter or comma to add. Leading <code>#</code> is optional. More than 5 is fine for YouTube, but extra hashtags are trimmed for Instagram.</p>
                   </div>
                 </div>
 
-                <details class="option-group" open>
+                <details class="option-group">
                   <summary class="option-group__summary">
                     <span class="option-group__title">
-                      <span class="option-group__glyph option-group__glyph--yt" aria-hidden="true"><svg class="icon"><use href="#i-play"></use></svg></span>
-                      <span><strong>YouTube options</strong><small>Privacy, category, tags, schedule and disclosures</small></span>
+                      <svg class="icon" aria-hidden="true"><use href="#i-youtube"></use></svg>
+                      <strong>YouTube</strong>
+                      <small>Privacy · tags · publish time</small>
                     </span>
                     <svg class="icon option-group__chevron" aria-hidden="true"><use href="#i-chevron"></use></svg>
                   </summary>
@@ -347,18 +341,16 @@
                       </div>
                       <div class="field field--full">
                         <div class="label-row">
-                          <label for="ytTags">YouTube tags</label>
+                          <label for="ytTags"><svg class="icon" aria-hidden="true"><use href="#i-tag"></use></svg>Tags</label>
                           <span id="tagsCounter" class="counter">0 / 500</span>
                         </div>
-                        <input id="ytTags" class="input" type="text" placeholder="GTA 6, Rockstar Games, gaming shorts" autocomplete="off">
+                        <input id="ytTags" class="input" type="text" placeholder="Comma-separated" autocomplete="off">
                         <p id="tagsWarning" class="warning-text" hidden></p>
-                        <p class="hint">Comma-separated. The budget counts spaces as quotes and commas between tags, and merges these tags with your hashtags.</p>
                       </div>
                       <div class="field field--full">
-                        <label for="ytPublishAt">Publish at <span class="label-optional">optional · YouTube</span></label>
+                        <label for="ytPublishAt"><svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg>Publish at</label>
                         <input id="ytPublishAt" class="input" type="datetime-local">
-                        <p id="ytPublishAtUtc" class="hint timestamp-preview">Leave empty to publish as soon as the workflow runs past any scheduling gate.</p>
-                        <p class="hint">A future time is converted to UTC ISO-8601 and forces YouTube privacy to <code>private</code> until release. Past times are ignored by the poster.</p>
+                        <p id="ytPublishAtUtc" class="hint timestamp-preview">Immediate</p>
                       </div>
                     </div>
 
@@ -366,23 +358,23 @@
                       <label class="switch-row" for="madeForKids">
                         <span class="switch-copy">
                           <span class="switch-title">Made for Kids</span>
-                          <span class="switch-desc">Sets <code>made_for_kids</code>. Required disclosure for YouTube.</span>
+                          <span class="switch-desc">made_for_kids</span>
                         </span>
                         <input id="madeForKids" class="switch-input" type="checkbox">
                         <span class="switch-ui" aria-hidden="true"></span>
                       </label>
                       <label class="switch-row" for="paidPlacement">
                         <span class="switch-copy">
-                          <span class="switch-title">Paid product placement</span>
-                          <span class="switch-desc">Sets <code>has_paid_product_placement</code>.</span>
+                          <span class="switch-title">Paid placement</span>
+                          <span class="switch-desc">has_paid_product_placement</span>
                         </span>
                         <input id="paidPlacement" class="switch-input" type="checkbox">
                         <span class="switch-ui" aria-hidden="true"></span>
                       </label>
                       <label class="switch-row" for="syntheticMedia">
                         <span class="switch-copy">
-                          <span class="switch-title">Contains synthetic media</span>
-                          <span class="switch-desc">Sets <code>contains_synthetic_media</code> for realistic altered or generated content.</span>
+                          <span class="switch-title">Synthetic media</span>
+                          <span class="switch-desc">contains_synthetic_media</span>
                         </span>
                         <input id="syntheticMedia" class="switch-input" type="checkbox">
                         <span class="switch-ui" aria-hidden="true"></span>
@@ -391,40 +383,42 @@
                   </div>
                 </details>
 
-                <details class="option-group" open>
+                <details class="option-group">
                   <summary class="option-group__summary">
                     <span class="option-group__title">
-                      <span class="option-group__glyph option-group__glyph--ig" aria-hidden="true"><svg class="icon"><use href="#i-sparkle"></use></svg></span>
-                      <span><strong>Instagram options</strong><small>Reels or Stories, feed sharing, Trial Reel and cover frame</small></span>
+                      <svg class="icon" aria-hidden="true"><use href="#i-instagram"></use></svg>
+                      <strong>Instagram</strong>
+                      <small>Reels · cover · trial</small>
                     </span>
                     <svg class="icon option-group__chevron" aria-hidden="true"><use href="#i-chevron"></use></svg>
                   </summary>
                   <div class="option-group__body">
                     <div class="field-grid">
                       <div class="field">
-                        <label for="igMediaType">Media type</label>
+                        <label for="igMediaType">Type</label>
                         <select id="igMediaType" class="input select">
                           <option value="REELS" selected>REELS</option>
                           <option value="STORIES">STORIES</option>
                         </select>
                       </div>
                       <div class="field">
-                        <label for="thumbOffset">Cover timestamp <span class="label-optional">thumb_offset · ms</span></label>
+                        <label for="thumbOffset"><svg class="icon" aria-hidden="true"><use href="#i-frame"></use></svg>Cover ms</label>
                         <div class="input-with-action">
-                          <input id="thumbOffset" class="input" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 1500">
-                          <button id="clearThumbBtn" type="button" class="btn btn--ghost btn--small input-action" title="Clear cover timestamp">Clear</button>
+                          <input id="thumbOffset" class="input" type="number" min="0" step="1" inputmode="numeric" placeholder="1500">
+                          <button id="clearThumbBtn" type="button" class="btn btn--ghost btn--icon input-action" title="Clear cover offset" aria-label="Clear cover offset">
+                            <svg class="icon icon--sm" aria-hidden="true"><use href="#i-x"></use></svg>
+                          </button>
                         </div>
-                        <p class="hint">Milliseconds into the video. Use “Capture current frame timestamp” on the preview.</p>
                       </div>
                     </div>
 
-                    <p id="igReelsOnlyNote" class="callout callout--info" hidden>Stories mode: <code>share_to_feed</code>, <code>trial_reel</code> and <code>thumb_offset</code> are still saved in the sidecar, but the poster only sends them for Reels.</p>
+                    <p id="igReelsOnlyNote" class="callout" hidden>Stories ignore Reels options.</p>
 
                     <div class="switch-list">
                       <label class="switch-row" for="igShareToFeed">
                         <span class="switch-copy">
                           <span class="switch-title">Share to Feed</span>
-                          <span class="switch-desc">Also show the Reel in your main Instagram feed (<code>share_to_feed</code>).</span>
+                          <span class="switch-desc">share_to_feed</span>
                         </span>
                         <input id="igShareToFeed" class="switch-input" type="checkbox" checked>
                         <span class="switch-ui" aria-hidden="true"></span>
@@ -432,7 +426,7 @@
                       <label class="switch-row" for="igTrialReel">
                         <span class="switch-copy">
                           <span class="switch-title">Trial Reel</span>
-                          <span class="switch-desc">Shows the Reel to non-followers first (<code>trial_reel</code>, manual graduation).</span>
+                          <span class="switch-desc">trial_reel</span>
                         </span>
                         <input id="igTrialReel" class="switch-input" type="checkbox">
                         <span class="switch-ui" aria-hidden="true"></span>
@@ -441,107 +435,96 @@
                   </div>
                 </details>
 
-                <details class="option-group" open>
+                <details class="option-group">
                   <summary class="option-group__summary">
                     <span class="option-group__title">
-                      <span class="option-group__glyph option-group__glyph--schedule" aria-hidden="true"><svg class="icon"><use href="#i-clock"></use></svg></span>
-                      <span><strong>Whole-video scheduler</strong><small>Hold both platforms until a local date and time</small></span>
+                      <svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg>
+                      <strong>Schedule</strong>
+                      <small>Hold until UTC</small>
                     </span>
                     <svg class="icon option-group__chevron" aria-hidden="true"><use href="#i-chevron"></use></svg>
                   </summary>
                   <div class="option-group__body">
                     <div class="field">
                       <div class="label-row">
-                        <label for="earliestPublish">Earliest publish <span class="label-optional">optional · UTC gate</span></label>
+                        <label for="earliestPublish"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg>Earliest publish</label>
                         <button id="clearScheduleBtn" type="button" class="btn btn--ghost btn--small">Clear</button>
                       </div>
                       <input id="earliestPublish" class="input" type="datetime-local">
-                      <p id="earliestPublishUtc" class="hint timestamp-preview">No hold: the next workflow run can publish this item.</p>
-                      <p class="hint">Before this time the poster skips the whole video without uploading or moving it. Local times are converted to UTC ISO-8601 for <code>earliest_publish_utc</code>.</p>
-                      <p id="localZoneNote" class="hint local-zone-note">Date and time fields use this device’s timezone.</p>
+                      <p id="earliestPublishUtc" class="hint timestamp-preview">No hold</p>
+                      <p id="localZoneNote" class="hint local-zone-note">Local time</p>
                     </div>
                   </div>
                 </details>
               </form>
+
+              <section class="upload-dock" aria-labelledby="uploadDockTitle">
+                <h3 id="uploadDockTitle" class="visually-hidden">Upload actions</h3>
+                <div class="upload-dock__head">
+                  <div class="upload-dock__status">
+                    <p id="uploadReadyNote" class="hint">Select a clip</p>
+                    <p id="publishNowHint" class="hint publish-now-hint">PAT needed to publish</p>
+                  </div>
+                  <div class="action-row">
+                    <button id="uploadBtn" type="button" class="btn btn--primary">
+                      <svg class="icon" aria-hidden="true"><use href="#i-cloud"></use></svg>
+                      Upload
+                    </button>
+                    <button id="uploadPublishBtn" type="button" class="btn btn--secondary" disabled>
+                      <svg class="icon" aria-hidden="true"><use href="#i-rocket"></use></svg>
+                      Publish
+                    </button>
+                  </div>
+                </div>
+
+                <div id="uploadError" class="banner banner--danger" role="alert" hidden>
+                  <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
+                  <div class="banner__body">
+                    <strong>Upload failed</strong>
+                    <span id="uploadErrorText"></span>
+                  </div>
+                </div>
+
+                <div id="sidecarRecovery" class="banner banner--warn" role="alert" hidden>
+                  <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
+                  <div class="banner__body">
+                    <strong>Sidecar pending</strong>
+                    <span id="sidecarRecoveryText"></span>
+                  </div>
+                  <button id="retrySidecarBtn" type="button" class="btn btn--secondary btn--small">Retry</button>
+                </div>
+
+                <div id="uploadPanel" class="progress-panel" hidden>
+                  <div class="progress-head">
+                    <span id="uploadStatusTitle" class="progress-title">Preparing…</span>
+                    <span id="uploadPercent" class="progress-percent">0%</span>
+                  </div>
+                  <div id="uploadProgress" class="progress-track" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <div id="uploadProgressFill" class="progress-fill"></div>
+                  </div>
+                  <div class="progress-meta">
+                    <span id="uploadBytes" class="progress-bytes">0 B / 0 B</span>
+                    <span id="uploadSpeed" class="progress-speed">— MB/s</span>
+                    <span class="progress-meta__spacer"></span>
+                    <span id="uploadEta" class="progress-eta"></span>
+                    <button id="cancelUploadBtn" type="button" class="btn btn--ghost btn--small">Cancel</button>
+                  </div>
+                  <ol id="uploadSteps" class="step-list" aria-label="Upload steps">
+                    <li class="step" data-step="folder"><span class="step__dot" aria-hidden="true"></span><span class="step__label">Folder</span></li>
+                    <li class="step" data-step="video"><span class="step__dot" aria-hidden="true"></span><span class="step__label">Video</span></li>
+                    <li class="step" data-step="sidecar"><span class="step__dot" aria-hidden="true"></span><span class="step__label">Sidecar</span></li>
+                    <li class="step" data-step="trigger" hidden><span class="step__dot" aria-hidden="true"></span><span class="step__label">Dispatch</span></li>
+                  </ol>
+                </div>
+              </section>
             </div>
           </div>
-
-          <!-- Step 4: ship -->
-          <section class="card upload-dock" aria-labelledby="uploadDockTitle">
-            <div class="upload-dock__head">
-              <div>
-                <span class="eyebrow">Step 4 · Ship</span>
-                <h3 id="uploadDockTitle">Upload video + sidecar</h3>
-                <p id="uploadReadyNote" class="hint">Choose a video to get started.</p>
-              </div>
-              <div class="action-row">
-                <button id="uploadBtn" type="button" class="btn btn--primary btn--large">
-                  <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
-                  Upload to Drive
-                </button>
-                <button id="uploadPublishBtn" type="button" class="btn btn--secondary btn--large" disabled>
-                  <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
-                  Upload &amp; Trigger Publish Now
-                </button>
-              </div>
-            </div>
-            <p id="publishNowHint" class="hint publish-now-hint">Add a fine-grained GitHub PAT in Settings to unlock “Upload &amp; Trigger Publish Now”.</p>
-
-            <div id="uploadError" class="banner banner--danger" role="alert" hidden>
-              <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
-              <div class="banner__body">
-                <strong>Upload did not finish</strong>
-                <span id="uploadErrorText"></span>
-              </div>
-            </div>
-
-            <div id="sidecarRecovery" class="banner banner--warn" role="alert" hidden>
-              <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
-              <div class="banner__body">
-                <strong>The video reached Drive, but its sidecar did not</strong>
-                <span id="sidecarRecoveryText"></span>
-              </div>
-              <button id="retrySidecarBtn" type="button" class="btn btn--secondary btn--small">Retry sidecar upload</button>
-            </div>
-
-            <div id="uploadPanel" class="progress-panel" hidden>
-              <div class="progress-head">
-                <span id="uploadStatusTitle" class="progress-title">Preparing upload…</span>
-                <span id="uploadPercent" class="progress-percent">0%</span>
-              </div>
-              <div id="uploadProgress" class="progress-track" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-                <div id="uploadProgressFill" class="progress-fill"></div>
-              </div>
-              <div class="progress-meta">
-                <span id="uploadBytes" class="progress-bytes">0 B / 0 B</span>
-                <span id="uploadSpeed" class="progress-speed">— MB/s</span>
-                <span class="progress-meta__spacer"></span>
-                <span id="uploadEta" class="progress-eta"></span>
-                <button id="cancelUploadBtn" type="button" class="btn btn--ghost btn--small">Cancel upload</button>
-              </div>
-              <ol id="uploadSteps" class="step-list" aria-label="Upload steps">
-                <li class="step" data-step="folder"><span class="step__dot" aria-hidden="true"></span><span class="step__label">Locate Drive folder</span></li>
-                <li class="step" data-step="video"><span class="step__dot" aria-hidden="true"></span><span class="step__label">Upload video in 8 MiB chunks</span></li>
-                <li class="step" data-step="sidecar"><span class="step__dot" aria-hidden="true"></span><span class="step__label">Upload JSON sidecar</span></li>
-                <li class="step" data-step="trigger" hidden><span class="step__dot" aria-hidden="true"></span><span class="step__label">Trigger publish workflow</span></li>
-              </ol>
-            </div>
-          </section>
-
-          <p class="compose-footnote">
-            <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
-            <span>Uploads go directly from this browser to Google Drive. Your Google access token stays in memory for about an hour and is never cached by the service worker.</span>
-          </p>
         </section>
 
         <!-- ============================================================== QUEUE -->
         <section id="view-queue" class="view" data-view="queue" aria-labelledby="queueHeading" hidden>
           <div class="view-heading view-heading--row">
-            <div>
-              <span class="eyebrow">Monitor</span>
-              <h2 id="queueHeading">Drive queue &amp; history</h2>
-              <p>Review each folder, inspect failures, and trigger the poster without opening Drive or GitHub.</p>
-            </div>
+            <h2 id="queueHeading" class="heading-with-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg>Queue</h2>
             <div class="heading-actions">
               <span id="queueUpdatedAt" class="hint" role="status"></span>
               <button id="refreshQueueBtn" type="button" class="btn btn--secondary btn--small">
@@ -554,13 +537,15 @@
           <div id="queueSetupNotice" class="banner banner--info" hidden>
             <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
             <div class="banner__body">
-              <strong>Connect Google Drive to load the queue</strong>
-              <span id="queueSetupNoticeText">Add your Client ID and root folder ID, then connect Google.</span>
+              <strong id="queueSetupNoticeText">Connect Google in Settings</strong>
             </div>
-            <button type="button" class="btn btn--secondary btn--small" data-view-link="settings">Open Settings</button>
+            <button type="button" class="btn btn--secondary btn--small" data-view-link="settings">
+              <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg>
+              Settings
+            </button>
           </div>
 
-          <div class="card card--flush queue-card">
+          <div class="queue-card">
             <div class="queue-toolbar">
               <div class="filter-tabs" role="tablist" aria-label="Queue folders">
                 <button type="button" class="filter-tab is-active" role="tab" aria-selected="true" data-filter="post-all">
@@ -583,48 +568,44 @@
             <div id="queueList" class="queue-list" aria-live="polite"></div>
             <div id="queueEmpty" class="empty-state" hidden>
               <span class="empty-state__icon" aria-hidden="true"><svg class="icon icon--lg"><use href="#i-folder"></use></svg></span>
-              <strong id="queueEmptyTitle">Nothing here yet</strong>
-              <span id="queueEmptyText">Upload a clip from Compose, or refresh after the poster runs.</span>
-              <button type="button" class="btn btn--secondary btn--small" data-view-link="compose">Go to Compose</button>
+              <strong id="queueEmptyTitle">Empty</strong>
+              <span id="queueEmptyText">Upload a clip in Compose</span>
+              <button type="button" class="btn btn--secondary btn--small" data-view-link="compose">
+                <svg class="icon" aria-hidden="true"><use href="#i-compose"></use></svg>
+                Compose
+              </button>
             </div>
           </div>
 
           <section class="card workflow-card" aria-labelledby="workflowHeading">
             <div class="card-head">
-              <div>
-                <span class="eyebrow">GitHub Actions</span>
-                <h3 id="workflowHeading">Run workflow now</h3>
-              </div>
-              <span id="workflowPatStatus" class="badge badge--neutral">No PAT saved</span>
+              <h3 id="workflowHeading" class="heading-with-icon"><svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>Workflow</h3>
+              <span id="workflowPatStatus" class="badge badge--neutral">No PAT</span>
             </div>
 
             <div class="workflow-controls">
               <div class="field">
                 <label for="workflowOnly">Only</label>
                 <select id="workflowOnly" class="input select">
-                  <option value="all" selected>all · both platforms</option>
+                  <option value="all" selected>all</option>
                   <option value="youtube">youtube</option>
                   <option value="instagram">instagram</option>
                 </select>
               </div>
               <div class="field">
-                <label for="workflowMaxVideos">Max videos</label>
+                <label for="workflowMaxVideos">Max</label>
                 <input id="workflowMaxVideos" class="input" type="number" min="1" max="10" step="1" value="3" inputmode="numeric">
               </div>
               <label class="switch-row switch-row--compact" for="workflowDryRun">
-                <span class="switch-copy">
-                  <span class="switch-title">Dry run</span>
-                  <span class="switch-desc">Plan only, publish nothing</span>
-                </span>
                 <input id="workflowDryRun" class="switch-input" type="checkbox" checked>
                 <span class="switch-ui" aria-hidden="true"></span>
+                <span class="switch-title">Dry run</span>
               </label>
               <button id="runWorkflowBtn" type="button" class="btn btn--primary">
                 <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
-                Run Workflow Now
+                Run
               </button>
             </div>
-            <p class="hint">Dry run is on by default and only reads Drive. Turn it off to publish for real. A fine-grained GitHub PAT is required to dispatch or list runs.</p>
 
             <div id="workflowMessage" class="banner banner--info" role="status" hidden>
               <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
@@ -632,79 +613,70 @@
             </div>
 
             <div class="runs-head">
-              <h4>Latest 5 runs</h4>
+              <h4>Recent runs</h4>
               <a id="workflowLink" class="text-link" href="https://github.com/22shaban/social-drive-poster/actions/workflows/publish.yml" target="_blank" rel="noopener noreferrer">
-                Open in GitHub
-                <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg>
+                GitHub
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#i-external"></use></svg>
               </a>
             </div>
             <div id="workflowRuns" class="runs-list" aria-live="polite"></div>
-            <p id="workflowRunsEmpty" class="hint runs-empty">Save a GitHub PAT in Settings to see the latest five runs here.</p>
+            <p id="workflowRunsEmpty" class="hint runs-empty">Add PAT in Settings</p>
           </section>
         </section>
 
         <!-- =========================================================== SETTINGS -->
         <section id="view-settings" class="view" data-view="settings" aria-labelledby="settingsHeading" hidden>
-          <div class="view-heading">
-            <div>
-              <span class="eyebrow">Configure</span>
+          <div class="settings-column">
+            <div class="view-heading">
               <h2 id="settingsHeading">Settings</h2>
-              <p>Saved only in this browser’s local storage. Nothing here is committed to the public repo or sent anywhere except Google and GitHub.</p>
+              <p>Saved in localStorage</p>
             </div>
-          </div>
 
-          <div class="settings-grid">
-            <form id="settingsForm" class="stack" autocomplete="off" novalidate>
-              <section class="card" aria-labelledby="googleSettingsTitle">
-                <div class="card-head">
+            <form id="settingsForm" autocomplete="off" novalidate>
+              <section class="settings-section" aria-labelledby="googleSettingsTitle">
+                <div class="settings-section__head">
                   <div>
-                    <span class="eyebrow">Google Drive</span>
-                    <h3 id="googleSettingsTitle">Google OAuth &amp; root folder</h3>
+                    <h3 id="googleSettingsTitle"><svg class="icon" aria-hidden="true"><use href="#i-google"></use></svg>Google</h3>
                   </div>
-                  <span class="pill-note">Browser only</span>
                 </div>
 
                 <div class="field">
-                  <label for="clientIdInput">Google Web OAuth Client ID</label>
+                  <label for="clientIdInput">Web OAuth Client ID</label>
                   <input id="clientIdInput" class="input" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="your-web-client-id.apps.googleusercontent.com">
-                  <p class="hint">Create a <strong>Web application</strong> OAuth client in Google Cloud and add <code>https://22shaban.github.io</code> to its authorized JavaScript origins. For local testing, also add <code>http://localhost:8000</code>. This is a public identifier, not a client secret; the panel never asks for a secret.</p>
                   <p id="clientIdError" class="error-text" hidden></p>
                 </div>
 
                 <div class="field">
-                  <label for="rootFolderIdInput">Drive Root Folder ID</label>
-                  <input id="rootFolderIdInput" class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste the ID of your SocialAutoPost folder">
-                  <p class="hint">The folder that contains <code>post-all/</code>, <code>youtube/</code>, <code>instagram/</code>, <code>posted/</code> and <code>failed/</code>. Use the value printed by <code>scripts/setup_drive_folders.py</code>. It is not committed here.</p>
+                  <label for="rootFolderIdInput"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg>Root Folder ID</label>
+                  <input id="rootFolderIdInput" class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="SocialAutoPost folder ID">
                   <p id="rootFolderError" class="error-text" hidden></p>
                 </div>
 
                 <div class="inline-actions">
                   <button id="testDriveBtn" type="button" class="btn btn--secondary btn--small">
                     <svg class="icon" aria-hidden="true"><use href="#i-cloud"></use></svg>
-                    Test Drive connection
+                    Test Drive
                   </button>
                   <span id="driveTestResult" class="hint" role="status"></span>
                 </div>
-                <p class="hint">Scope requested: <code>https://www.googleapis.com/auth/drive</code>. Required so the panel can see the existing subfolders inside your root folder.</p>
               </section>
 
-              <section class="card" aria-labelledby="githubSettingsTitle">
-                <div class="card-head">
+              <section class="settings-section" aria-labelledby="githubSettingsTitle">
+                <div class="settings-section__head">
                   <div>
-                    <span class="eyebrow">GitHub Actions</span>
-                    <h3 id="githubSettingsTitle">Workflow dispatch &amp; run history</h3>
+                    <h3 id="githubSettingsTitle"><svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>GitHub</h3>
+                    <p>Optional · Actions read/write</p>
                   </div>
-                  <span class="pill-note">Optional PAT</span>
                 </div>
 
                 <div class="field-grid">
                   <div class="field field--full">
-                    <label for="repoInput">Target GitHub repository</label>
+                    <label for="repoInput">Repository</label>
                     <input id="repoInput" class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="22shaban/social-drive-poster" value="22shaban/social-drive-poster">
                     <p id="repoError" class="error-text" hidden></p>
                   </div>
                   <div class="field">
-                    <label for="workflowInput">Workflow filename</label>
+                    <label for="workflowInput">Workflow</label>
                     <input id="workflowInput" class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="publish.yml" value="publish.yml">
                     <p id="workflowError" class="error-text" hidden></p>
                   </div>
@@ -716,19 +688,21 @@
                 </div>
 
                 <div class="field">
-                  <label for="githubPatInput">Fine-grained GitHub PAT <span class="label-optional">optional</span></label>
+                  <label for="githubPatInput">GitHub PAT <span class="label-optional">optional</span></label>
                   <div class="input-with-action">
                     <input id="githubPatInput" class="input" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="github_pat_…">
-                    <button id="togglePatBtn" type="button" class="btn btn--ghost btn--small input-action" aria-label="Show GitHub PAT">Show</button>
+                    <button id="togglePatBtn" type="button" class="btn btn--secondary btn--icon input-action" data-visible="false" aria-label="Show GitHub PAT" title="Show GitHub PAT" aria-pressed="false">
+                      <svg class="icon icon--sm pat-icon--on" aria-hidden="true"><use href="#i-eye"></use></svg>
+                      <svg class="icon icon--sm pat-icon--off" aria-hidden="true"><use href="#i-eye-off"></use></svg>
+                    </button>
                   </div>
-                  <p class="hint">Needed for <strong>Run Workflow Now</strong>, the latest five runs, and <strong>Upload &amp; Trigger Publish Now</strong>. Create a fine-grained token with repository access to <strong>only</strong> <code>social-drive-poster</code> and permission <strong>Actions: Read and write</strong> (GitHub adds Metadata: Read-only automatically). It is stored only in this browser and is excluded from JSON exports unless you explicitly tick the box.</p>
                   <p id="patError" class="error-text" hidden></p>
                 </div>
 
                 <div class="inline-actions">
                   <button id="githubTestBtn" type="button" class="btn btn--secondary btn--small">
                     <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
-                    Test GitHub connection
+                    Test GitHub
                   </button>
                   <span id="githubTestResult" class="hint" role="status"></span>
                 </div>
@@ -737,101 +711,90 @@
               <div class="settings-save-row">
                 <button id="saveSettingsBtn" type="submit" class="btn btn--primary">
                   <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
-                  Save settings
+                  Save
                 </button>
                 <span id="settingsSavedNote" class="hint" role="status"></span>
               </div>
             </form>
 
-            <div class="stack">
-              <section class="card" aria-labelledby="backupTitle">
-                <div class="card-head">
-                  <div>
-                    <span class="eyebrow">Backup</span>
-                    <h3 id="backupTitle">Move settings to your phone</h3>
-                  </div>
-                  <svg class="icon icon--muted" aria-hidden="true"><use href="#i-download"></use></svg>
+            <section class="settings-section" aria-labelledby="backupTitle">
+              <div class="settings-section__head">
+                <div>
+                  <h3 id="backupTitle"><svg class="icon" aria-hidden="true"><use href="#i-archive"></use></svg>Backup &amp; Data</h3>
+                  <p id="localDataSummary">Checking…</p>
                 </div>
-                <p class="hint">Export settings and presets as a small JSON file, then import it on another device. The GitHub PAT is left out unless you tick the box below (you can then paste it once on the other device).</p>
+              </div>
 
-                <label class="check-row" for="exportIncludePat">
-                  <input id="exportIncludePat" type="checkbox">
-                  <span>
-                    <strong>Include GitHub PAT in export</strong>
-                    <small>Not recommended. The file will contain a working credential, so delete it after importing.</small>
-                  </span>
-                </label>
-
-                <div class="backup-actions">
-                  <button id="exportSettingsBtn" type="button" class="btn btn--secondary">
-                    <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
-                    Export JSON
-                  </button>
-                  <button id="importSettingsBtn" type="button" class="btn btn--secondary">
-                    <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
-                    Import JSON
-                  </button>
-                  <input id="importSettingsInput" class="visually-hidden" type="file" accept=".json,application/json">
-                </div>
-                <p id="backupNote" class="hint" role="status"></p>
-              </section>
-
-              <section class="card" aria-labelledby="localDataTitle">
-                <div class="card-head">
-                  <div>
-                    <span class="eyebrow">Privacy</span>
-                    <h3 id="localDataTitle">Local data</h3>
-                  </div>
-                  <svg class="icon icon--muted" aria-hidden="true"><use href="#i-shield"></use></svg>
-                </div>
-                <p id="localDataSummary" class="hint">Checking this browser…</p>
-                <ul class="security-list">
-                  <li>Settings, presets and the optional PAT live in <code>localStorage</code> for this site only.</li>
-                  <li>The Google access token is kept in memory, expires in about an hour, and is never cached by the service worker.</li>
-                  <li>This public repo contains zero secrets, tokens or personal folder IDs.</li>
-                </ul>
-                <button id="clearLocalDataBtn" type="button" class="btn btn--danger btn--block">
-                  <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
-                  Clear Local Data
+              <div class="backup-actions">
+                <button id="exportSettingsBtn" type="button" class="btn btn--secondary btn--small">
+                  <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                  Export
                 </button>
-                <p class="hint">Removes settings, the GitHub PAT, saved presets and cached queue data from this browser. This cannot be undone.</p>
-              </section>
-
-              <section class="card" aria-labelledby="installTitle">
-                <div class="card-head">
-                  <div>
-                    <span class="eyebrow">Home screen</span>
-                    <h3 id="installTitle">Install as an app</h3>
-                  </div>
-                  <svg class="icon icon--muted" aria-hidden="true"><use href="#i-install"></use></svg>
-                </div>
-                <p class="hint">This panel is a Progressive Web App. It works like a home-screen app and keeps its shell available offline; API calls still need a connection.</p>
-                <button id="installAppBtn" type="button" class="btn btn--primary btn--block" hidden>
-                  <svg class="icon" aria-hidden="true"><use href="#i-install"></use></svg>
-                  Install Social Drive Panel
+                <button id="importSettingsBtn" type="button" class="btn btn--secondary btn--small">
+                  <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
+                  Import
                 </button>
-                <div id="installHint" class="install-hints">
-                  <p><strong>Android Chrome:</strong> menu ⋮ → <em>Add to Home screen</em> → <em>Install</em>.</p>
-                  <p><strong>iOS Safari:</strong> Share → <em>Add to Home Screen</em>.</p>
-                  <p><strong>Desktop Chrome / Edge:</strong> the install icon in the address bar, or the button above when available.</p>
-                </div>
-              </section>
+                <input id="importSettingsInput" class="visually-hidden" type="file" accept=".json,application/json">
+              </div>
 
-              <section class="card card--quiet" aria-labelledby="helpTitle">
-                <div class="card-head">
-                  <h3 id="helpTitle">First-run checklist</h3>
+              <label class="check-row" for="exportIncludePat">
+                <input id="exportIncludePat" type="checkbox">
+                <span>
+                  <strong>Include PAT in export</strong>
+                  <small>Off by default</small>
+                </span>
+              </label>
+
+              <p id="backupNote" class="hint" role="status"></p>
+
+              <div class="data-divider">
+                <div class="danger-row">
+                  <div class="danger-row__copy">
+                    <strong id="localDataTitle">Clear local data</strong>
+                    <span class="hint">Wipes settings, PAT, presets &amp; cache</span>
+                  </div>
+                  <button id="clearLocalDataBtn" type="button" class="btn btn--danger btn--small">
+                    <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
+                    Clear
+                  </button>
                 </div>
+              </div>
+            </section>
+
+            <section class="settings-section" aria-labelledby="installTitle">
+              <div class="settings-section__head">
+                <div>
+                  <h3 id="installTitle"><svg class="icon" aria-hidden="true"><use href="#i-install"></use></svg>Install</h3>
+                </div>
+              </div>
+
+              <button id="installAppBtn" type="button" class="btn btn--secondary btn--small" hidden>
+                <svg class="icon" aria-hidden="true"><use href="#i-install"></use></svg>
+                Install app
+              </button>
+
+              <div id="installHint" class="install-hints">
+                <p><strong>Android:</strong> ⋮ → Add to Home screen</p>
+                <p><strong>iOS:</strong> Share → Add to Home Screen</p>
+                <p><strong>Desktop:</strong> Address bar install icon</p>
+              </div>
+
+              <details class="checklist-details">
+                <summary>
+                  <span id="helpTitle">Setup checklist</span>
+                  <svg class="icon option-group__chevron" aria-hidden="true"><use href="#i-chevron"></use></svg>
+                </summary>
                 <ol class="checklist">
-                  <li>Create a Google <strong>Web</strong> OAuth client and authorize <code>https://22shaban.github.io</code>.</li>
-                  <li>Paste the Client ID and your <code>SocialAutoPost</code> root folder ID above, then save.</li>
-                  <li>Tap <strong>Reconnect Google</strong> and approve Drive access.</li>
-                  <li>Optional: add a fine-grained GitHub PAT scoped only to <code>social-drive-poster</code> with <strong>Actions: Read and write</strong>.</li>
-                  <li>Open Queue and refresh to confirm all five folders are found.</li>
+                  <li>Google Web OAuth client → authorize <code>https://22shaban.github.io</code>.</li>
+                  <li>Paste Client ID &amp; <code>SocialAutoPost</code> folder ID, then Save.</li>
+                  <li>Tap refresh in top bar to connect Google.</li>
+                  <li>Optional: GitHub PAT (<strong>Actions: Read and write</strong>).</li>
+                  <li>Open Queue → Refresh.</li>
                 </ol>
-              </section>
-            </div>
+              </details>
+            </section>
           </div>
-          <p class="app-version">Social Drive Panel · <span id="appVersion">v1</span> · zero-build PWA</p>
+          <p class="app-version">Social Drive Panel · <span id="appVersion">v1</span></p>
         </section>
       </main>
     </div>
@@ -860,23 +823,19 @@
   <dialog id="presetDialog" class="dialog" aria-labelledby="presetDialogTitle">
     <form id="presetForm" novalidate>
       <div class="dialog__head">
-        <div>
-          <span class="eyebrow">Preset</span>
-          <h3 id="presetDialogTitle">Save current setup as preset</h3>
-        </div>
+        <h3 id="presetDialogTitle" class="heading-with-icon"><svg class="icon" aria-hidden="true"><use href="#i-bookmark"></use></svg>Save preset</h3>
         <button type="button" class="btn btn--ghost btn--icon" data-close-dialog="presetDialog" aria-label="Close dialog">
           <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
         </button>
       </div>
-      <p class="hint">Stores the target folder, hashtags, category, tags, footer CTA and toggles. Title, description, and schedules stay per-video.</p>
       <div class="field">
-        <label for="presetNameInput">Preset name</label>
+        <label for="presetNameInput">Name</label>
         <input id="presetNameInput" class="input" type="text" maxlength="48" placeholder="e.g. GTA 6 Clips" autocomplete="off" required>
       </div>
       <p id="presetDialogError" class="error-text" hidden></p>
       <div class="dialog__actions">
         <button type="button" class="btn btn--ghost" data-close-dialog="presetDialog">Cancel</button>
-        <button id="presetSaveConfirmBtn" type="submit" class="btn btn--primary">Save preset</button>
+        <button id="presetSaveConfirmBtn" type="submit" class="btn btn--primary">Save</button>
       </div>
     </form>
   </dialog>
@@ -896,10 +855,7 @@
   <!-- Error log dialog -->
   <dialog id="logDialog" class="dialog dialog--wide" aria-labelledby="logDialogTitle">
     <div class="dialog__head">
-      <div>
-        <span class="eyebrow">failed/</span>
-        <h3 id="logDialogTitle">Error log</h3>
-      </div>
+      <h3 id="logDialogTitle" class="heading-with-icon"><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>Error log</h3>
       <button id="logDialogCloseBtn" type="button" class="btn btn--ghost btn--icon" aria-label="Close error log">
         <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
       </button>
@@ -908,7 +864,7 @@
   </dialog>
 
   <noscript>
-    <div class="noscript">Social Drive Panel needs JavaScript to talk to Google Drive and GitHub. Enable JavaScript and reload.</div>
+    <div class="noscript">Social Drive Panel needs JavaScript enabled.</div>
   </noscript>
 </body>
 </html>

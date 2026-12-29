@@ -15,9 +15,9 @@ Single source of truth for architecture, browser storage, auth model, and the in
 | Path | Responsibility |
 | --- | --- |
 | `index.html` | App shell for Compose, Queue, Settings views, inline SVG icon sprite, dialogs (`presetDialog`, `confirmDialog`, `logDialog`), Google Identity Services script tag. |
-| `styles.css` | Responsive dark theme, mobile bottom nav, desktop sidebar, accessible switches/dialogs/badges. |
+| `styles.css` | Off-white light default theme + flat dark alternate (`[data-theme="dark"]`), mobile bottom nav, desktop sidebar, accessible switches/dialogs/badges. |
 | `manifest.webmanifest` | PWA metadata, icons (`icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`), shortcuts (`./#compose`, `./#queue`). |
-| `sw.js` | Offline app-shell service worker (`CACHE_PREFIX = 'social-drive-panel-shell-'`, `CACHE_NAME = '...v3'`). Caches only same-origin GETs in `APP_SHELL`; ignores cross-origin, `Authorization`, and `Range` requests. |
+| `sw.js` | Offline app-shell service worker (`CACHE_PREFIX = 'social-drive-panel-shell-'`, `CACHE_NAME = '...v6'`). Calls `skipWaiting()` on install and caches only same-origin GETs in `APP_SHELL`; ignores cross-origin, `Authorization`, and `Range` requests. |
 | `offline.html` | Offline navigation fallback page. |
 | `icons/` | App icons: `icon.svg`, `icon-192.png` (192x192), `icon-512.png` (512x512), `icon-maskable-512.png` (512x512). `index.html` sets `apple-touch-icon` to `icons/icon-192.png`. |
 | `js/storage.js` | `localStorage` persistence for settings, presets, and queue metadata cache; validation helpers; hashtag/tag normalization; JSON backup export/import; wipe local data. |
@@ -109,6 +109,7 @@ Uploaded alongside `<stem>.mp4`/`.mov` as `<stem>.json` (UTF-8 JSON):
 | `sdp.settings.v1` | `{ googleClientId, rootFolderId, githubRepo, workflowFile, githubBranch, githubPat }` (defaults: `22shaban/social-drive-poster`, `publish.yml`, `main`) |
 | `sdp.presets.v1` | Array of channel presets (first run seeds one fictional `GTA 6 Clips` starter preset) |
 | `sdp.queue-cache.v1` | Non-sensitive Drive folder map and item metadata cache for fast Queue paint |
+| `sdp.theme.v1` | UI theme preference: `"light"` (default, off-white `#f6f6f4`) or `"dark"` (`#09090b`) |
 
 - Export format: `{ format: "social-drive-panel-backup", version: 1, exportedAt, includesGithubPat, settings, presets }`.
 - `githubPat` is **excluded** from exports unless the user explicitly ticks **Include GitHub PAT in export**.

@@ -9,7 +9,7 @@
  */
 
 const CACHE_PREFIX = 'social-drive-panel-shell-';
-const CACHE_NAME = `${CACHE_PREFIX}v3`;
+const CACHE_NAME = `${CACHE_PREFIX}v6`;
 
 // Every file the app needs to boot without a network connection.
 // Keep this list in sync with the files that actually exist in the repository.
@@ -39,6 +39,7 @@ self.addEventListener('install', (event) => {
       // addAll is atomic: a missing shell file fails the install instead of
       // leaving a half-cached app behind.
       await cache.addAll(APP_SHELL.map((path) => new Request(path, { cache: 'reload' })));
+      await self.skipWaiting();
     })(),
   );
 });
