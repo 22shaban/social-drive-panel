@@ -195,13 +195,43 @@ export function selectTagsWithinBudget(tags, hashtags, budget = TAG_BUDGET) {
   return { merged, kept, used, fits: kept.length === merged.length };
 }
 
-/** Caption as the poster builds it: base text plus appended hashtags. */
+/** Caption as the poster builds it: base text plus appended hashtags (single newline). */
 export function buildDescriptionPreview(base, hashtags) {
   const text = String(base ?? '').trim();
   const tags = (Array.isArray(hashtags) ? hashtags : []).map((tag) => `#${String(tag).replace(/^#+/, '')}`);
   const suffix = tags.join(' ');
-  if (text && suffix) return `${text}\n\n${suffix}`;
+  if (text && suffix) return `${text}\n${suffix}`;
   return text || suffix;
+}
+
+/** Mirror poster's clean_filename_to_title(): strip extension, replace ._- runs, collapse whitespace. */
+export function cleanFilenameToTitle(filename) {
+  const raw = String(filename ?? '').replace(/\\/g, '/');
+  const base = raw.slice(raw.lastIndexOf('/') + 1);
+  const dot = base.lastIndexOf('.');
+  const stem = dot > 0 && dot < base.length - 1 ? base.slice(0, dot) : base;
+  return stem.replace(/[._-]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Untitled';
+}
+
+/** Mirror poster's truncate_title(): code-point safe <= limit chars, preferring a word boundary. */
+export function truncateTitle(title, limit = TITLE_LIMIT) {
+  const cleaned = String(title ?? '').replace(/\s+/g, ' ').trim() || 'Untitled';
+  if (limit <= 0) return '';
+  const chars = Array.from(cleaned);
+  if (chars.length <= limit) return cleaned;
+  const ellipsis = '...';
+  if (limit <= ellipsis.length) return chars.slice(0, limit).join('');
+  const budget = limit - ellipsis.length;
+  let candidate = chars.slice(0, budget).join('');
+  if (chars.length > budget && chars[budget] !== ' ' && candidate.includes(' ')) {
+    const lastSpace = candidate.lastIndexOf(' ');
+    if (lastSpace >= Math.floor(budget / 2)) {
+      candidate = candidate.slice(0, lastSpace);
+    }
+  }
+  candidate = candidate.replace(/[ .,;:\-_([{"']+$/, '');
+  if (!candidate) candidate = chars.slice(0, budget).join('').trimEnd();
+  return `${candidate}${ellipsis}`;
 }
 
 /** Convert a datetime-local value (device local timezone) to UTC ISO-8601, or null. */
@@ -237,7 +267,7 @@ export function buildSidecarPayload(state = {}) {
   const hashtags = normalizeHashtags(state.hashtags);
   const tags = normalizeTags(state.tags);
   const rawTitle = cleanText(state.title);
-  const fallbackTitle = cleanText(state.videoName).replace(/\.[A-Za-z0-9]{1,10}$/, '') || 'Untitled clip';
+  const fallbackTitle = truncateTitle(cleanFilenameToTitle(cleanText(state.videoName)), TITLE_LIMIT);
   const mediaType = String(state.igMediaType || '').toUpperCase() === 'STORIES' ? 'STORIES' : 'REELS';
 
   return {
@@ -665,7 +695,14 @@ function applyPreset(preset) {
   $('igMediaType').value = preset.mediaType === 'STORIES' ? 'STORIES' : 'REELS';
   $('igShareToFeed').checked = Boolean(preset.shareToFeed);
   $('igTrialReel').checked = Boolean(preset.trialReel);
-  activeFooterCta = String(preset.footerCta || '');
+  activeFooterCta = String(preset.footerCta || '').replace(/\r\n?/g, '\n').trim();
+  if (activeFooterCta) {
+    const descInput = $('descriptionInput');
+    const currentDesc = String(descInput.value || '').replace(/\r\n?/g, '\n');
+    if (!currentDesc.includes(activeFooterCta)) {
+      descInput.value = currentDesc.trim() ? `${currentDesc.trimEnd()}\n\n${activeFooterCta}` : activeFooterCta;
+    }
+  }
   syncTargetHint();
   syncMediaTypeNote();
   handleFormChanged();

@@ -381,7 +381,7 @@ function renderBadges(entry) {
     row.appendChild(badge);
   }
 
-  if (igDone) {
+  if (igDone || igId) {
     const badge = make('span', 'badge badge--ok', 'IG Done');
     if (igId) badge.title = `Instagram media ID: ${igId}`;
     row.appendChild(badge);
