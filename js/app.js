@@ -765,9 +765,67 @@ async function handleClearLocalData() {
   notify('Local data cleared. The starter preset has been restored.', 'ok');
 }
 
+async function buildDiagnosticsSnapshot() {
+  const settings = loadSettings();
+  const presets = loadPresets();
+  let swVersion = 'none';
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      swVersion = keys.find((k) => k.startsWith('social-drive-panel-shell-')) || 'none';
+    }
+  } catch {
+    swVersion = 'unavailable';
+  }
+  const queueDiag = state.queue?.getDiagnostics?.() || {
+    folderCounts: {},
+    lastErrorCode: '',
+    recentRuns: [],
+  };
+  return {
+    app: 'social-drive-panel',
+    exportedAt: new Date().toISOString(),
+    swVersion,
+    theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
+    presetCount: presets.length,
+    hasGithubPat: hasGithubPat(settings),
+    driveConfigured: isGoogleConfigured(settings),
+    driveConnected: Boolean(getAccessToken()),
+    queue: queueDiag,
+  };
+}
+
+async function handleCopyDiagnostics() {
+  const note = $('backupNote');
+  const snapshot = await buildDiagnosticsSnapshot();
+  const payload = JSON.stringify(snapshot, null, 2);
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(payload);
+    } else {
+      const area = document.createElement('textarea');
+      area.value = payload;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+    }
+    if (note) note.textContent = 'Sanitized diagnostics copied (no tokens, Client IDs, PATs, or folder IDs).';
+    notify('Diagnostics copied.', 'ok');
+  } catch {
+    if (note) note.textContent = 'Could not copy diagnostics to clipboard.';
+    notify('Could not copy diagnostics.', 'error');
+  }
+}
+
 function bindBackup() {
   $('exportSettingsBtn')?.addEventListener('click', handleExportSettings);
   $('importSettingsBtn')?.addEventListener('click', () => $('importSettingsInput')?.click());
+  $('copyDiagnosticsBtn')?.addEventListener('click', () => {
+    handleCopyDiagnostics().catch((error) => notify(describeError(error), 'error'));
+  });
   $('importSettingsInput')?.addEventListener('change', () => {
     const file = $('importSettingsInput')?.files?.[0];
     handleImportFile(file).catch((error) => notify(describeError(error), 'error'));
@@ -832,10 +890,63 @@ function bindInstall() {
   });
 }
 
+let waitingWorker = null;
+let reloadingForUpdate = false;
+
+function showUpdateBanner(worker = null) {
+  if (worker) waitingWorker = worker;
+  const banner = $('updateBanner');
+  if (banner) banner.hidden = false;
+}
+
+function hideUpdateBanner() {
+  const banner = $('updateBanner');
+  if (banner) banner.hidden = true;
+}
+
+function bindUpdateBanner() {
+  $('updateDismissBtn')?.addEventListener('click', hideUpdateBanner);
+  $('updateReloadBtn')?.addEventListener('click', () => {
+    const button = $('updateReloadBtn');
+    setButtonBusy(button, true);
+    reloadingForUpdate = true;
+    if (waitingWorker) {
+      try {
+        waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+      } catch {
+        location.reload();
+      }
+      setTimeout(() => location.reload(), 1200);
+    } else {
+      location.reload();
+    }
+  });
+}
+
 function registerServiceWorker() {
   if (swRegistered || !('serviceWorker' in navigator)) return;
   swRegistered = true;
+  const hadController = Boolean(navigator.serviceWorker.controller);
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloadingForUpdate) {
+      location.reload();
+      return;
+    }
+    if (hadController) showUpdateBanner(null);
+  });
+
   navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).then((reg) => {
+    if (reg.waiting && hadController) showUpdateBanner(reg.waiting);
+    reg.addEventListener('updatefound', () => {
+      const installing = reg.installing;
+      if (!installing) return;
+      installing.addEventListener('statechange', () => {
+        if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+          showUpdateBanner(installing);
+        }
+      });
+    });
     reg.update().catch(() => {});
   }).catch((error) => {
     console.warn('Service worker registration failed:', error);
@@ -861,6 +972,7 @@ function bindUploadGuard() {
 
 function boot() {
   bindThemeToggle();
+  bindUpdateBanner();
   bindConfirmDialog();
   bindNavigation();
   bindSession();

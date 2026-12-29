@@ -9,7 +9,7 @@
  */
 
 const CACHE_PREFIX = 'social-drive-panel-shell-';
-const CACHE_NAME = `${CACHE_PREFIX}v6`;
+const CACHE_NAME = `${CACHE_PREFIX}v9`;
 
 // Every file the app needs to boot without a network connection.
 // Keep this list in sync with the files that actually exist in the repository.

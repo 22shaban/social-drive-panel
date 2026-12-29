@@ -14,18 +14,18 @@ Single source of truth for architecture, browser storage, auth model, and the in
 
 | Path | Responsibility |
 | --- | --- |
-| `index.html` | App shell for Compose, Queue, Settings views, inline SVG icon sprite, dialogs (`presetDialog`, `confirmDialog`, `logDialog`), Google Identity Services script tag. |
+| `index.html` | App shell for Compose, Queue, Settings views, inline SVG icon sprite, dialogs (`presetDialog`, `confirmDialog`, `logDialog`, `sidecarDialog`, `previewDialog`), Google Identity Services script tag. |
 | `styles.css` | Off-white light default theme + flat dark alternate (`[data-theme="dark"]`), mobile bottom nav, desktop sidebar, accessible switches/dialogs/badges. |
 | `manifest.webmanifest` | PWA metadata, icons (`icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`), shortcuts (`./#compose`, `./#queue`). |
-| `sw.js` | Offline app-shell service worker (`CACHE_PREFIX = 'social-drive-panel-shell-'`, `CACHE_NAME = '...v6'`). Calls `skipWaiting()` on install and caches only same-origin GETs in `APP_SHELL`; ignores cross-origin, `Authorization`, and `Range` requests. |
+| `sw.js` | Offline app-shell service worker (`CACHE_PREFIX = 'social-drive-panel-shell-'`, `CACHE_NAME = '...v9'`). Calls `skipWaiting()` on install and caches only same-origin GETs in `APP_SHELL`; ignores cross-origin, `Authorization`, and `Range` requests. |
 | `offline.html` | Offline navigation fallback page. |
-| `icons/` | App icons: `icon.svg`, `icon-192.png` (192x192), `icon-512.png` (512x512), `icon-maskable-512.png` (512x512). `index.html` sets `apple-touch-icon` to `icons/icon-192.png`. |
-| `js/storage.js` | `localStorage` persistence for settings, presets, and queue metadata cache; validation helpers; hashtag/tag normalization; JSON backup export/import; wipe local data. |
+| `icons/` | App icons: `icon.svg`, `icon-192.png` (192x192), `icon-512.png` (512x512), `icon-maskable-512.png` (512x512 with 76% centered safe-zone padding). `index.html` sets `apple-touch-icon` to `icons/icon-192.png`. |
+| `js/storage.js` | `localStorage` persistence for settings, presets (`isDefault`, `defaultScheduleTime`), Compose drafts (`sdp.composeDraft.v1`), and queue metadata cache; validation helpers; hashtag/tag normalization; JSON backup export/import; wipe local data. |
 | `js/auth.js` | Google Identity Services (GIS) OAuth2 token client. Access token held strictly in module memory (~1h expiry), click-initiated only, countdown ticker, 401 expiry helper. |
-| `js/drive.js` | Google Drive v3 REST helpers: folder discovery, pagination, collision-safe filenames, 8 MiB resumable chunked uploads (`308` resume + retry), sidecar upload, text read, move, delete video + paired sidecars/logs, `retryFailedItem`. |
+| `js/drive.js` | Google Drive v3 REST helpers: folder discovery, pagination, collision-safe filenames, 8 MiB resumable chunked uploads (`308` resume + retry), sidecar upload, `uploadCoverImage` (`<stem>.jpg`), text read, `updateTextFile` in-place JSON updates, move, delete video + paired sidecars/logs, `retryFailedItem`. |
 | `js/github.js` | Optional GitHub Actions REST client (`api.github.com`, API version `2022-11-28`): connection test, `workflow_dispatch` with stringified inputs, latest 5 runs list. |
-| `js/compose.js` | Compose view controller: MP4/MOV preview + metadata analysis (YouTube Shorts & Instagram Reels checks), frame `thumb_offset` capture, target folder selection, rich `.json` sidecar form + counters, presets, upload + sidecar recovery + optional workflow trigger. |
-| `js/queue.js` | Queue & History view controller: cached + live 5-folder view, sidecar summary, `yt_done`/`yt_video_id`/`ig_done` badges, `.error.log` modal, delete with confirmation, retry from `failed/`, Run Workflow Now + latest 5 runs. |
+| `js/compose.js` | Compose view controller: 1–5 clip batch queue strip + thumbnails, MP4/MOV preview + metadata analysis (YouTube Shorts & Instagram Reels checks), cover frame capture (`thumb_offset` ms + optional `<stem>.jpg` upload), auto-stagger scheduling (`3h`/`6h`/`12h`/`24h`), live side-by-side platform preview modal, target folder selection, rich `.json` sidecar form + counters, presets, sequential upload + sidecar recovery + single workflow trigger. |
+| `js/queue.js` | Queue & History view controller: cached + live 5-folder view, search/filter, bulk Retry/Delete + `Keep .error.log` toggle, in-place `.json` sidecar editor modal, `.json` + legacy `.txt` summaries, `posted/` Shorts/Instagram links + ID copy, `.error.log` modal, Run Workflow Now + latest 5 runs, sanitized `getDiagnostics()`. |
 | `js/app.js` | App bootstrap, hash routing (`#compose`, `#queue`, `#settings`), session badge, Settings form + connection tests, backup export/import, Clear Local Data, install prompt, service worker registration. |
 
 ## 3. Contract with `22shaban/social-drive-poster`
@@ -84,22 +84,24 @@ Uploaded alongside `<stem>.mp4`/`.mov` as `<stem>.json` (UTF-8 JSON):
 | `yt_video_id` | poster | YouTube video ID (`https://youtu.be/<id>`) |
 | `ig_done` | poster | `"true"` once Instagram publish succeeded |
 | `ig_media_id` | poster | Instagram media ID |
+| `ig_permalink` | poster (optional) | Direct Instagram permalink URL when present (Queue validates `https://instagram.com/` or `https://www.instagram.com/`) |
 | `sdp_uploaded_at` | panel | Upload timestamp (informational) |
 | `sdp_target_folder` | panel | Folder selected at upload time (informational) |
 | `sdp_sidecar` | panel | `"true"` marker on panel-uploaded sidecar JSON files |
+| `sdp_cover` | panel | `"true"` marker on panel-uploaded cover frame `<stem>.jpg` files |
 
 ### Error log naming & retry behavior
 
 - Error logs in `failed/` are named `<full video filename>.error.log` (e.g. `clip01.mp4.error.log`).
-- `retryFailedItem` in `js/drive.js` moves the video and its paired `.json`/`.txt` sidecars back to `post-all/`, `youtube/`, or `instagram/`. It defaults to **`deleteLog: true`** (the Queue UI exposes a checked-by-default checkbox so you can uncheck it to preserve `.error.log` when debugging retries).
+- `retryFailedItem` in `js/drive.js` moves the video and its paired `.json`/`.txt` sidecars back to `post-all/`, `youtube/`, or `instagram/`. It defaults to **`deleteLog: true`** (the Queue UI exposes an unchecked-by-default **Keep .error.log** checkbox that passes `deleteLog: false` when ticked).
 
 ### GitHub Actions workflow dispatch (`publish.yml`)
 
 - Endpoint: `POST /repos/{owner}/{repo}/actions/workflows/{workflow}/dispatches`
 - Inputs (all sent as strings, per GitHub REST API requirement for `workflow_dispatch`):
   - `dry_run`: `"true"` or `"false"` (Queue defaults to `true`; Compose **Upload & Trigger Publish Now** sends `"false"`)
-  - `max_videos`: positive integer string (Compose sends `"3"`; Queue accepts `1`–`10`; `js/github.js` clamps `1`–`50`)
-  - `only`: `"all"`, `"youtube"`, or `"instagram"` (Compose maps `post-all` -> `all`, `youtube` -> `youtube`, `instagram` -> `instagram`)
+  - `max_videos`: positive integer string (Compose sends `max(3, uploadedCount)`; Queue accepts `1`–`10`; `js/github.js` clamps `1`–`50`)
+  - `only`: `"all"`, `"youtube"`, or `"instagram"` (Compose maps `post-all` -> `all`, `youtube` -> `youtube`, `instagram` -> `instagram`, or `"all"` for mixed-target batches)
 - Recent runs: `GET /repos/{owner}/{repo}/actions/workflows/{workflow}/runs?per_page=5`
 
 ## 4. `localStorage` keys & backup format
@@ -107,8 +109,9 @@ Uploaded alongside `<stem>.mp4`/`.mov` as `<stem>.json` (UTF-8 JSON):
 | Key | Contents |
 | --- | --- |
 | `sdp.settings.v1` | `{ googleClientId, rootFolderId, githubRepo, workflowFile, githubBranch, githubPat }` (defaults: `22shaban/social-drive-poster`, `publish.yml`, `main`) |
-| `sdp.presets.v1` | Array of channel presets (first run seeds one fictional `GTA 6 Clips` starter preset) |
+| `sdp.presets.v1` | Array of channel presets (supports optional `isDefault` boolean and `defaultScheduleTime` `HH:MM` local; first run seeds one fictional `GTA 6 Clips` starter preset) |
 | `sdp.queue-cache.v1` | Non-sensitive Drive folder map and item metadata cache for fast Queue paint |
+| `sdp.composeDraft.v1` | Debounced auto-saved Compose draft (`title`, `description`, `hashtags`, `targetFolder`, options); cleared on Clear click or successful upload |
 | `sdp.theme.v1` | UI theme preference: `"light"` (default, off-white `#f6f6f4`) or `"dark"` (`#09090b`) |
 
 - Export format: `{ format: "social-drive-panel-backup", version: 1, exportedAt, includesGithubPat, settings, presets }`.
@@ -135,5 +138,3 @@ Uploaded alongside `<stem>.mp4`/`.mov` as `<stem>.json` (UTF-8 JSON):
 Tracked here for future polish (none block current usage):
 
 1. **Compose `max_videos=3` trigger default:** **Upload & Trigger Publish Now** in `js/compose.js` dispatches `max_videos=3`, while the Queue form allows `1`–`10` and `js/github.js` allows `1`–`50`.
-2. **Legacy `.txt`-only sidecar summary in Queue:** `js/queue.js` only parses `.json` sidecars (`.txt`-only videos show "No .json sidecar found" even though the poster supports `.txt` and filename fallbacks).
-3. **Maskable icon asset:** `icons/icon-maskable-512.png` is currently byte-identical to `icons/icon-512.png` (no extra safe-zone padding).

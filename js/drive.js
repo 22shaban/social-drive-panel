@@ -22,6 +22,7 @@ const RETRY_BASE_MS = 900;
 const TRANSIENT_STATUS = new Set([408, 429, 500, 502, 503, 504]);
 const VIDEO_EXTENSIONS = ['.mp4', '.mov'];
 const SIDECAR_ROLE = 'sdp_sidecar';
+const COVER_ROLE = 'sdp_cover';
 
 export class DriveError extends Error {
   constructor(message, { status = 0, code = 'drive_error', details = null } = {}) {
@@ -81,6 +82,12 @@ export function addNameSuffix(name, suffix) {
 export function sidecarBaseName(videoName) {
   const safe = sanitizeFilename(videoName, 'video');
   return `${getStem(safe)}.json`;
+}
+
+/** Cover frame JPEG base name for a video: "clip.mp4" -> "clip.jpg". */
+export function coverBaseName(videoName) {
+  const safe = sanitizeFilename(videoName, 'video');
+  return `${getStem(safe)}.jpg`;
 }
 
 export function isVideoName(name) {
@@ -599,6 +606,43 @@ export async function uploadSidecar({ videoName, parentId, sidecar, appPropertie
     options,
   });
   return { file, name: unique };
+}
+
+/**
+ * Upload "<video stem>.jpg" into the same folder as the video (matching the backend cover sidecar contract).
+ * Returns { file, name }.
+ */
+export async function uploadCoverImage({ videoName, parentId, blob, appProperties = {}, onProgress = () => {}, signal = undefined, options = {}, reserved = null } = {}) {
+  if (!(blob instanceof Blob) || blob.size <= 0) {
+    throw new DriveError('No captured cover image was provided.', { code: 'invalid_cover' });
+  }
+  const desired = coverBaseName(videoName);
+  const unique = await pickUniqueName(parentId, desired, { reserved, options });
+  const file = await uploadResumable({
+    file: blob,
+    name: unique,
+    parentId,
+    mimeType: 'image/jpeg',
+    appProperties: { ...appProperties, [COVER_ROLE]: 'true' },
+    onProgress,
+    signal,
+    options,
+  });
+  return { file, name: unique };
+}
+
+/** Update the contents of an existing text/JSON file in place. */
+export async function updateTextFile(fileId, content, { mimeType = 'application/json', options = {} } = {}) {
+  if (!fileId) throw new DriveError('No Drive file ID was provided.', { code: 'missing_file' });
+  const body = typeof content === 'string' ? content : `${JSON.stringify(content, null, 2)}\n`;
+  const url = `${DRIVE_UPLOAD_API}/files/${encodeURIComponent(fileId)}?uploadType=media&supportsAllDrives=true&fields=${encodeURIComponent(FILE_FIELDS)}`;
+  return driveFetch(url, {
+    method: 'PATCH',
+    headers: { 'Content-Type': `${mimeType}; charset=UTF-8` },
+    body,
+    options,
+    signal: options.signal,
+  });
 }
 
 /** Read a text file (JSON sidecar, .txt sidecar, or .error.log) as UTF-8. */

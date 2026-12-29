@@ -10,6 +10,7 @@ export const STORAGE_KEYS = Object.freeze({
   settings: 'sdp.settings.v1',
   presets: 'sdp.presets.v1',
   queueCache: 'sdp.queue-cache.v1',
+  composeDraft: 'sdp.composeDraft.v1',
 });
 
 export const BACKUP_FORMAT = 'social-drive-panel-backup';
@@ -37,7 +38,16 @@ export const PRESET_OPTION_DEFAULTS = Object.freeze({
   mediaType: 'REELS',
   shareToFeed: true,
   trialReel: false,
+  isDefault: false,
+  defaultScheduleTime: '',
 });
+
+const SCHEDULE_TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export function normalizeScheduleTime(value) {
+  const raw = text(value).trim();
+  return SCHEDULE_TIME_RE.test(raw) ? raw : '';
+}
 
 const FOLDERS = new Set(['post-all', 'youtube', 'instagram']);
 const PRIVACY = new Set(['public', 'unlisted', 'private']);
@@ -192,6 +202,8 @@ export function createStarterPreset() {
     mediaType: 'REELS',
     shareToFeed: true,
     trialReel: false,
+    isDefault: false,
+    defaultScheduleTime: '',
   };
 }
 
@@ -214,6 +226,8 @@ function sanitizePreset(input, fallbackId = '') {
       : PRESET_OPTION_DEFAULTS.mediaType,
     shareToFeed: bool(source.shareToFeed, true),
     trialReel: bool(source.trialReel, false),
+    isDefault: bool(source.isDefault, false),
+    defaultScheduleTime: normalizeScheduleTime(source.defaultScheduleTime),
   };
 }
 
@@ -261,6 +275,121 @@ export function upsertPreset(presets, input) {
 
 export function deletePreset(presets, id) {
   return (Array.isArray(presets) ? presets : []).filter((item) => item && item.id !== id);
+}
+
+/** Mark one preset as default (or clear all when id is empty/null). */
+export function setDefaultPreset(presets, id) {
+  const targetId = cleanLine(id);
+  return (Array.isArray(presets) ? presets : [])
+    .filter((item) => item && typeof item === 'object')
+    .map((item) => sanitizePreset({ ...item, isDefault: Boolean(targetId && item.id === targetId) }));
+}
+
+/** Rename a preset in place without altering its options or default flag. */
+export function renamePreset(presets, id, newName) {
+  const cleanName = cleanLine(newName).slice(0, 48);
+  if (!cleanName) throw new Error('Give this preset a name.');
+  return (Array.isArray(presets) ? presets : []).map((item) =>
+    item && item.id === id ? sanitizePreset({ ...item, name: cleanName }) : item,
+  );
+}
+
+/** Duplicate an existing preset with a new ID and isDefault=false. */
+export function duplicatePreset(presets, id) {
+  const list = Array.isArray(presets) ? presets.slice() : [];
+  const source = list.find((item) => item && item.id === id);
+  if (!source) return { presets: list, created: null };
+  const suffix = ' (copy)';
+  const baseName = cleanLine(source.name).slice(0, Math.max(1, 48 - suffix.length));
+  const created = sanitizePreset(
+    { ...source, id: makePresetId(), name: `${baseName}${suffix}`, isDefault: false },
+  );
+  const index = list.findIndex((item) => item && item.id === id);
+  list.splice(index + 1, 0, created);
+  return { presets: list, created };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Compose draft auto-save (sdp.composeDraft.v1)                              */
+/* -------------------------------------------------------------------------- */
+
+export function sanitizeComposeDraft(input) {
+  const source = input && typeof input === 'object' ? input : {};
+  return {
+    targetFolder: FOLDERS.has(source.targetFolder) ? source.targetFolder : 'post-all',
+    title: text(source.title),
+    description: text(source.description),
+    hashtags: normalizeHashtags(source.hashtags),
+    tags: text(source.tags),
+    ytPrivacy: PRIVACY.has(source.ytPrivacy) ? source.ytPrivacy : 'public',
+    ytCategory: normalizeCategoryId(source.ytCategory),
+    ytPublishAt: text(source.ytPublishAt),
+    madeForKids: bool(source.madeForKids, false),
+    paidPlacement: bool(source.paidPlacement, false),
+    syntheticMedia: bool(source.syntheticMedia, false),
+    igMediaType: MEDIA_TYPES.has(String(source.igMediaType || '').toUpperCase())
+      ? String(source.igMediaType).toUpperCase()
+      : 'REELS',
+    igShareToFeed: bool(source.igShareToFeed, true),
+    igTrialReel: bool(source.igTrialReel, false),
+    thumbOffset: text(source.thumbOffset),
+    earliestPublish: text(source.earliestPublish),
+    activeFooterCta: text(source.activeFooterCta),
+    updatedAt: text(source.updatedAt),
+  };
+}
+
+export function isComposeDraftEmpty(draft) {
+  if (!draft || typeof draft !== 'object') return true;
+  return !(
+    text(draft.title).trim() ||
+    text(draft.description).trim() ||
+    (Array.isArray(draft.hashtags) && draft.hashtags.length > 0) ||
+    text(draft.tags).trim() ||
+    text(draft.ytPublishAt).trim() ||
+    text(draft.thumbOffset).trim() ||
+    text(draft.earliestPublish).trim() ||
+    draft.targetFolder !== 'post-all' ||
+    draft.ytPrivacy !== 'public' ||
+    String(draft.ytCategory || '22') !== '22' ||
+    draft.madeForKids === true ||
+    draft.paidPlacement === true ||
+    draft.syntheticMedia === true ||
+    draft.igMediaType !== 'REELS' ||
+    draft.igShareToFeed === false ||
+    draft.igTrialReel === true
+  );
+}
+
+export function loadComposeDraft() {
+  const raw = readJson(STORAGE_KEYS.composeDraft, null);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const clean = sanitizeComposeDraft(raw);
+  return isComposeDraftEmpty(clean) ? null : clean;
+}
+
+export function saveComposeDraft(draft) {
+  const clean = sanitizeComposeDraft({ ...draft, updatedAt: new Date().toISOString() });
+  if (isComposeDraftEmpty(clean)) {
+    clearComposeDraft();
+    return null;
+  }
+  try {
+    writeJson(STORAGE_KEYS.composeDraft, clean);
+    return clean;
+  } catch {
+    return null;
+  }
+}
+
+export function clearComposeDraft() {
+  const storage = getStorage();
+  if (!storage) return;
+  try {
+    storage.removeItem(STORAGE_KEYS.composeDraft);
+  } catch {
+    // Ignore storage removal errors.
+  }
 }
 
 /** Remove the optional GitHub Actions run cache (non-sensitive) if present. */

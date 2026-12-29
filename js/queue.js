@@ -15,6 +15,8 @@ import {
   locateFolders,
   listFolderItems,
   readTextFile,
+  updateTextFile,
+  uploadSidecar,
   deleteVideoWithSidecars,
   retryFailedItem,
 } from './drive.js';
@@ -29,6 +31,7 @@ import {
   loadQueueCache,
   loadSettings,
   saveQueueCache,
+  normalizeHashtags,
   isGoogleConfigured,
   isValidRepo,
   isValidWorkflowFile,
@@ -125,6 +128,36 @@ export function summarizeSidecar(rawText) {
   return { valid: true, title, earliestPublish: earliest, youtubePublishAt: youtubeAt, error: '' };
 }
 
+const TXT_DIRECTIVE_RE = /^(PRIVACY|TAGS|CATEGORY_ID)\s*=/i;
+
+/**
+ * Summarise a legacy .txt sidecar (line 1 = title, rest = caption minus
+ * trailing PRIVACY=/TAGS=/CATEGORY_ID= directives). Never throws.
+ */
+export function summarizeTextSidecar(rawText) {
+  const normalized = String(rawText ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const lines = normalized.split('\n');
+  const title = (lines[0] || '').trim();
+  const rest = lines.slice(1);
+  // Strip trailing recognized directives (matching social-drive-poster).
+  let end = rest.length;
+  while (end > 0) {
+    const line = rest[end - 1].trim();
+    if (!line) {
+      end -= 1;
+      continue;
+    }
+    if (TXT_DIRECTIVE_RE.test(line)) {
+      end -= 1;
+      continue;
+    }
+    break;
+  }
+  const body = rest.slice(0, end).join(' ').replace(/\s+/g, ' ').trim();
+  const preview = body.length > 140 ? `${body.slice(0, 137).trimEnd()}…` : body;
+  return { valid: true, title, bodyPreview: preview, error: '' };
+}
+
 /* -------------------------------------------------------------------------- */
 /* Module state + dependencies                                                */
 /* -------------------------------------------------------------------------- */
@@ -147,6 +180,12 @@ let runsError = '';
 let runsSequence = 0;
 let workflowBusy = false;
 let runsTimer = null;
+let searchQuery = '';
+const selectedIds = new Set();
+let editingEntry = null;
+let editingFolder = '';
+let editingRawPayload = null;
+let lastErrorCode = '';
 
 function emptyFolderMap() {
   return { 'post-all': [], youtube: [], instagram: [], posted: [], failed: [] };
@@ -276,6 +315,7 @@ async function buildFolderEntries(files, token) {
     const textFile = byName.get(`${stem}.txt`) || null;
     const logFile = byName.get(`${file.name.toLowerCase()}.error.log`) || null;
     let sidecar = null;
+    let textSidecar = null;
     if (sidecarFile) {
       try {
         const raw = await readTextFile(sidecarFile.id, { token });
@@ -290,8 +330,21 @@ async function buildFolderEntries(files, token) {
           error: describeError(error),
         };
       }
+    } else if (textFile) {
+      try {
+        const raw = await readTextFile(textFile.id, { token });
+        textSidecar = { name: textFile.name, ...summarizeTextSidecar(raw) };
+      } catch (error) {
+        textSidecar = {
+          name: textFile.name,
+          valid: false,
+          title: '',
+          bodyPreview: '',
+          error: describeError(error),
+        };
+      }
     }
-    return { file, sidecarFile, sidecar, textFile, logFile };
+    return { file, sidecarFile, sidecar, textFile, textSidecar, logFile };
   });
 }
 
@@ -299,8 +352,71 @@ async function buildFolderEntries(files, token) {
 /* Queue chrome: counts, setup notice, tabs, empty state                      */
 /* -------------------------------------------------------------------------- */
 
+export function entryMatchesQuery(entry, rawQuery) {
+  const q = String(rawQuery || '').trim().toLowerCase();
+  if (!q) return true;
+  const file = entry?.file || {};
+  const props = file.appProperties && typeof file.appProperties === 'object' ? file.appProperties : {};
+  const haystack = [
+    file.name,
+    entry?.sidecar?.title,
+    entry?.textSidecar?.title,
+    entry?.textSidecar?.bodyPreview,
+    props.yt_video_id,
+    props.ig_media_id,
+  ].filter(Boolean).join(' ').toLowerCase();
+  return haystack.includes(q);
+}
+
+export function isoToDatetimeLocal(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function datetimeLocalToUtcIso(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return null;
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
+
+function isSafeInstagramUrl(value) {
+  const raw = String(value || '').trim();
+  return raw.startsWith('https://www.instagram.com/') || raw.startsWith('https://instagram.com/');
+}
+
 function activeItems() {
-  return Array.isArray(itemsByFolder[activeFilter]) ? itemsByFolder[activeFilter] : [];
+  const all = Array.isArray(itemsByFolder[activeFilter]) ? itemsByFolder[activeFilter] : [];
+  if (!searchQuery.trim()) return all;
+  return all.filter((entry) => entryMatchesQuery(entry, searchQuery));
+}
+
+function updateBulkBar() {
+  const bar = $('queueBulkBar');
+  const count = $('bulkSelectedCount');
+  const retrySelect = $('bulkRetryTarget');
+  const keepLabel = $('bulkKeepLogLabel');
+  const retryBtn = $('bulkRetryBtn');
+  if (!bar) return;
+
+  const isFailed = activeFilter === 'failed';
+  const show = activeFilter !== 'posted' && selectedIds.size > 0;
+  bar.hidden = !show;
+  if (!show) return;
+  if (count) count.textContent = `${selectedIds.size} selected`;
+  if (retrySelect) retrySelect.hidden = !isFailed;
+  if (keepLabel) keepLabel.hidden = !isFailed;
+  if (retryBtn) retryBtn.hidden = !isFailed;
+}
+
+function clearSelection() {
+  selectedIds.clear();
+  updateBulkBar();
 }
 
 function updateSetupNotice() {
@@ -376,16 +492,17 @@ function renderBadges(entry) {
   const ytId = typeof props.yt_video_id === 'string' ? props.yt_video_id.trim() : '';
   const igDone = props.ig_done === 'true' || props.ig_done === true;
   const igId = typeof props.ig_media_id === 'string' ? props.ig_media_id.trim() : '';
+  const igPermalink = typeof props.ig_permalink === 'string' ? props.ig_permalink.trim() : '';
 
   if (ytDone || ytId) {
     const badge = make('span', 'badge badge--ok');
     if (/^[A-Za-z0-9_-]{1,64}$/.test(ytId)) {
       const link = make('a', 'badge__link');
-      link.href = `https://youtu.be/${encodeURIComponent(ytId)}`;
+      link.href = `https://youtube.com/shorts/${encodeURIComponent(ytId)}`;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      link.title = `Open YouTube video ${ytId}`;
-      link.append(document.createTextNode(ytDone ? `YT Done · youtu.be/${ytId}` : `YouTube · youtu.be/${ytId}`), icon('i-external', 'icon'));
+      link.title = `Open on YouTube (${ytId})`;
+      link.append(icon('i-youtube', 'icon'), document.createTextNode('Open on YouTube'), icon('i-external', 'icon'));
       badge.appendChild(link);
     } else {
       badge.textContent = ytDone ? 'YT Done' : 'YouTube ID present';
@@ -394,8 +511,30 @@ function renderBadges(entry) {
   }
 
   if (igDone || igId) {
-    const badge = make('span', 'badge badge--ok', 'IG Done');
-    if (igId) badge.title = `Instagram media ID: ${igId}`;
+    const badge = make('span', 'badge badge--ok');
+    if (isSafeInstagramUrl(igPermalink)) {
+      const link = make('a', 'badge__link');
+      link.href = igPermalink;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.title = 'Open on Instagram';
+      link.append(icon('i-instagram', 'icon'), document.createTextNode('Open on Instagram'), icon('i-external', 'icon'));
+      badge.appendChild(link);
+    } else if (igId) {
+      const shortId = igId.length > 14 ? `${igId.slice(0, 12)}…` : igId;
+      badge.title = `Instagram media ID: ${igId}`;
+      badge.append(icon('i-instagram', 'icon'), document.createTextNode(`IG ${shortId}`));
+      const copyBtn = make('button', 'badge__copy-btn');
+      copyBtn.type = 'button';
+      copyBtn.dataset.action = 'copy-ig-id';
+      copyBtn.dataset.copyValue = igId;
+      copyBtn.setAttribute('aria-label', `Copy Instagram media ID ${igId}`);
+      copyBtn.title = 'Copy Instagram media ID';
+      copyBtn.appendChild(icon('i-copy', 'icon'));
+      badge.appendChild(copyBtn);
+    } else {
+      badge.textContent = 'IG Done';
+    }
     row.appendChild(badge);
   }
   return row;
@@ -405,11 +544,22 @@ function renderSidecar(entry) {
   const box = make('div', 'sidecar-summary');
   const titleRow = make('div', 'sidecar-summary__title');
   const meta = make('div', 'sidecar-summary__meta');
-  const { sidecarFile, sidecar } = entry;
+  const { sidecarFile, sidecar, textFile, textSidecar } = entry;
 
   if (!sidecarFile || !sidecar) {
-    titleRow.append(icon('i-file'), make('span', '', 'No .json sidecar found for this video'));
-    meta.append(make('span', '', 'Upload the paired sidecar before running the poster.'));
+    if (textFile && textSidecar) {
+      titleRow.append(icon('i-file'), make('span', '', textSidecar.title || 'Untitled clip'));
+      meta.append(make('span', 'badge badge--folder', '.txt'), make('span', '', textFile.name));
+      if (textSidecar.valid && textSidecar.bodyPreview) {
+        meta.append(make('span', '', textSidecar.bodyPreview));
+      } else if (textSidecar.error) {
+        meta.append(make('span', '', textSidecar.error));
+      }
+      box.append(titleRow, meta);
+      return box;
+    }
+    titleRow.append(icon('i-file'), make('span', '', 'No sidecar'));
+    meta.append(make('span', '', 'Uses filename fallback'));
     box.append(titleRow, meta);
     return box;
   }
@@ -459,9 +609,9 @@ function renderRetryControls(entry, folder) {
   const keepLabel = make('label', 'retry-checkbox');
   const checkbox = make('input');
   checkbox.type = 'checkbox';
-  checkbox.checked = true;
-  checkbox.dataset.role = 'delete-log';
-  keepLabel.append(checkbox, document.createTextNode('Delete .error.log after moving'));
+  checkbox.checked = false;
+  checkbox.dataset.role = 'keep-log';
+  keepLabel.append(checkbox, document.createTextNode('Keep .error.log'));
 
   const button = actionButton({ action: 'retry', label: 'Move & retry', iconName: 'i-retry', folder, file });
   row.append(select, keepLabel, button);
@@ -487,6 +637,15 @@ function renderQueueItem(entry, folder) {
   card.dataset.folder = folder;
 
   const head = make('div', 'queue-item__head');
+  if (folder !== 'posted') {
+    const check = make('input', 'queue-item__select');
+    check.type = 'checkbox';
+    check.checked = selectedIds.has(file.id);
+    check.dataset.role = 'select-item';
+    check.dataset.id = file.id;
+    check.setAttribute('aria-label', `Select ${file.name}`);
+    head.appendChild(check);
+  }
   const title = make('div', 'queue-item__title');
   const name = make('div', 'queue-item__name');
   name.append(icon(folder === 'failed' ? 'i-alert' : 'i-compose'), make('span', '', file.name));
@@ -499,6 +658,16 @@ function renderQueueItem(entry, folder) {
   sub.append(when, make('span', '', formatSize(file.size)));
 
   const actions = make('div', 'queue-item__actions');
+  if (TARGET_FOLDERS.includes(folder)) {
+    actions.append(iconActionButton({
+      action: 'edit',
+      ariaLabel: `Edit sidecar for ${file.name}`,
+      iconName: 'i-edit',
+      className: 'btn btn--ghost btn--icon',
+      folder,
+      file,
+    }));
+  }
   if (folder === 'failed') {
     actions.append(iconActionButton({
       action: 'log',
@@ -553,11 +722,17 @@ function renderList() {
   list.textContent = '';
   for (const entry of items) list.appendChild(renderQueueItem(entry, activeFilter));
 
+  updateBulkBar();
   empty.hidden = items.length > 0;
   if (!items.length) {
-    const [title, text] = emptyCopy();
-    $('queueEmptyTitle').textContent = title;
-    $('queueEmptyText').textContent = text;
+    if (searchQuery.trim()) {
+      $('queueEmptyTitle').textContent = 'No matching clips';
+      $('queueEmptyText').textContent = `Nothing in ${activeFilter}/ matches “${searchQuery.trim()}”.`;
+    } else {
+      const [title, text] = emptyCopy();
+      $('queueEmptyTitle').textContent = title;
+      $('queueEmptyText').textContent = text;
+    }
   }
 }
 
@@ -631,11 +806,13 @@ async function refreshQueue({ promptAuth = false, quiet = false } = {}) {
     synced = true;
     lastLoadedAt = new Date().toISOString();
     loadError = '';
+    lastErrorCode = '';
     saveCache();
     return true;
   } catch (error) {
     if (sequence !== loadSequence) return false;
     loadError = describeError(error);
+    lastErrorCode = String(error?.code || 'queue_load_failed');
     if (!quietMode) deps.notify(loadError, 'error');
     return false;
   } finally {
@@ -699,12 +876,12 @@ async function retryQueueItem(entry, folder, card, button) {
     deps.notify('Choose post-all, youtube, or instagram as the retry target.', 'error');
     return;
   }
-  const logCheckbox = card.querySelector('input[data-role="delete-log"]');
-  const deleteLog = logCheckbox ? Boolean(logCheckbox.checked) : true;
+  const keepCheckbox = card.querySelector('input[data-role="keep-log"]');
+  const deleteLog = keepCheckbox ? !keepCheckbox.checked : true;
 
   const ok = await deps.confirmAction({
     title: 'Retry failed item?',
-    message: `Move “${file.name}” and its .json/.txt sidecars from failed/ to ${target}/. ${deleteLog ? 'The matching .error.log in failed/ will be deleted.' : 'The matching .error.log will stay in failed/.'} The next workflow run will pick it up.`,
+    message: `Move “${file.name}” and its .json/.txt sidecars from failed/ to ${target}/. ${deleteLog ? 'The matching .error.log in failed/ will be deleted.' : 'The matching .error.log will be kept in failed/.'} The next workflow run will pick it up.`,
     confirmLabel: 'Move & retry',
   });
   if (!ok) return;
@@ -719,6 +896,257 @@ async function retryQueueItem(entry, folder, card, button) {
   } catch (error) {
     deps.notify(describeError(error), 'error');
     setButtonBusy(button, false);
+  }
+}
+
+async function copyText(value, successMsg) {
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(value);
+    } else {
+      const area = document.createElement('textarea');
+      area.value = value;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+    }
+    deps.notify(successMsg, 'ok');
+  } catch {
+    deps.notify('Could not copy to clipboard.', 'error');
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* In-place .json sidecar editor (#7)                                         */
+/* -------------------------------------------------------------------------- */
+
+function defaultSidecarObject(videoName) {
+  return {
+    title: getStem(videoName).replace(/[._-]+/g, ' ').replace(/\s+/g, ' ').trim(),
+    description: '',
+    hashtags: [],
+    youtube: {
+      privacy: 'public',
+      category_id: '22',
+      tags: [],
+      publish_at: null,
+      made_for_kids: false,
+      has_paid_product_placement: false,
+      contains_synthetic_media: false,
+    },
+    instagram: {
+      media_type: 'REELS',
+      share_to_feed: true,
+      trial_reel: false,
+      thumb_offset: null,
+    },
+    earliest_publish_utc: null,
+  };
+}
+
+async function openSidecarEditor(entry, folder) {
+  const dialog = $('sidecarDialog');
+  const errNode = $('sidecarDialogError');
+  const metaNode = $('sidecarDialogMeta');
+  if (!dialog) return;
+
+  editingEntry = entry;
+  editingFolder = folder;
+  editingRawPayload = defaultSidecarObject(entry.file.name);
+  if (errNode) {
+    errNode.hidden = true;
+    errNode.textContent = '';
+  }
+  if (metaNode) {
+    metaNode.textContent = entry.sidecarFile
+      ? `Editing ${entry.sidecarFile.name} in ${folder}/`
+      : `Creates new ${getStem(entry.file.name)}.json in ${folder}/`;
+  }
+
+  if (entry.sidecarFile?.id) {
+    try {
+      const token = requireToken();
+      const rawText = await readTextFile(entry.sidecarFile.id, { token });
+      const parsed = JSON.parse(String(rawText || '').replace(/^\uFEFF/, ''));
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        editingRawPayload = {
+          ...defaultSidecarObject(entry.file.name),
+          ...parsed,
+          youtube: {
+            ...defaultSidecarObject(entry.file.name).youtube,
+            ...(parsed.youtube && typeof parsed.youtube === 'object' ? parsed.youtube : {}),
+          },
+          instagram: {
+            ...defaultSidecarObject(entry.file.name).instagram,
+            ...(parsed.instagram && typeof parsed.instagram === 'object' ? parsed.instagram : {}),
+          },
+        };
+      }
+    } catch (error) {
+      deps.notify(`Could not load sidecar JSON: ${describeError(error)}`, 'error');
+      return;
+    }
+  }
+
+  const yt = editingRawPayload.youtube || {};
+  $('editSidecarTitle').value = typeof editingRawPayload.title === 'string' ? editingRawPayload.title : '';
+  $('editSidecarDescription').value = typeof editingRawPayload.description === 'string' ? editingRawPayload.description : '';
+  $('editSidecarHashtags').value = Array.isArray(editingRawPayload.hashtags) ? editingRawPayload.hashtags.join(', ') : '';
+  $('editSidecarPrivacy').value = ['public', 'unlisted', 'private'].includes(yt.privacy) ? yt.privacy : 'public';
+  $('editSidecarPublishAt').value = isoToDatetimeLocal(yt.publish_at);
+  $('editSidecarEarliest').value = isoToDatetimeLocal(editingRawPayload.earliest_publish_utc);
+  openDialog(dialog);
+  $('editSidecarTitle').focus();
+}
+
+async function saveSidecarEditor(event) {
+  event.preventDefault();
+  if (!editingEntry || !editingRawPayload) return;
+  const errNode = $('sidecarDialogError');
+  const saveBtn = $('sidecarSaveBtn');
+  if (errNode) {
+    errNode.hidden = true;
+    errNode.textContent = '';
+  }
+
+  const title = $('editSidecarTitle').value.trim();
+  const description = $('editSidecarDescription').value.trim();
+  const hashtags = normalizeHashtags($('editSidecarHashtags').value.split(/[\s,]+/));
+  const privacy = ['public', 'unlisted', 'private'].includes($('editSidecarPrivacy').value)
+    ? $('editSidecarPrivacy').value
+    : 'public';
+  const publishAt = datetimeLocalToUtcIso($('editSidecarPublishAt').value);
+  const earliest = datetimeLocalToUtcIso($('editSidecarEarliest').value);
+
+  const updated = {
+    ...editingRawPayload,
+    title,
+    description,
+    hashtags,
+    youtube: {
+      ...(editingRawPayload.youtube || {}),
+      privacy,
+      publish_at: publishAt,
+    },
+    earliest_publish_utc: earliest,
+  };
+
+  setButtonBusy(saveBtn, true);
+  try {
+    const token = requireToken();
+    const jsonText = `${JSON.stringify(updated, null, 2)}\n`;
+    if (editingEntry.sidecarFile?.id) {
+      await updateTextFile(editingEntry.sidecarFile.id, jsonText, { options: { token } });
+      editingEntry.sidecar = { name: editingEntry.sidecarFile.name, ...summarizeSidecar(jsonText) };
+    } else {
+      const parentId = (Array.isArray(editingEntry.file.parents) && editingEntry.file.parents[0]) || folders?.[editingFolder]?.id;
+      if (!parentId) throw new Error(`Folder ID for ${editingFolder}/ is unknown. Refresh the queue first.`);
+      const created = await uploadSidecar({
+        videoName: editingEntry.file.name,
+        parentId,
+        sidecar: updated,
+        options: { token },
+      });
+      editingEntry.sidecarFile = created.file;
+      editingEntry.sidecar = { name: created.name, ...summarizeSidecar(jsonText) };
+    }
+    saveCache();
+    renderList();
+    closeDialog($('sidecarDialog'));
+    deps.notify('Sidecar saved to Drive.', 'ok');
+  } catch (error) {
+    const message = describeError(error);
+    if (errNode) {
+      errNode.textContent = message;
+      errNode.hidden = false;
+    }
+    deps.notify(message, 'error');
+  } finally {
+    setButtonBusy(saveBtn, false);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Bulk actions (#10)                                                         */
+/* -------------------------------------------------------------------------- */
+
+async function handleBulkDelete() {
+  const ids = Array.from(selectedIds);
+  if (!ids.length) return;
+  const folder = activeFilter;
+  const ok = await deps.confirmAction({
+    title: `Delete ${ids.length} item${ids.length === 1 ? '' : 's'}?`,
+    message: `Selected videos and their paired sidecars will be permanently deleted from ${folder}/. This cannot be undone.`,
+    confirmLabel: 'Delete selected',
+  });
+  if (!ok) return;
+
+  const btn = $('bulkDeleteBtn');
+  setButtonBusy(btn, true);
+  let deletedCount = 0;
+  try {
+    const token = requireToken();
+    for (const id of ids) {
+      const entry = findItem(folder, id);
+      if (!entry) continue;
+      await deleteVideoWithSidecars(entry.file, { token });
+      itemsByFolder[folder] = (itemsByFolder[folder] || []).filter((item) => item?.file?.id !== id);
+      selectedIds.delete(id);
+      deletedCount += 1;
+    }
+    saveCache();
+    deps.notify(`Deleted ${deletedCount} item${deletedCount === 1 ? '' : 's'}.`, 'ok');
+    renderQueue();
+    await refreshQueue({ quiet: true });
+  } catch (error) {
+    deps.notify(describeError(error), 'error');
+    renderQueue();
+  } finally {
+    setButtonBusy(btn, false);
+  }
+}
+
+async function handleBulkRetry() {
+  const ids = Array.from(selectedIds);
+  if (!ids.length || activeFilter !== 'failed') return;
+  if (!folders?.['post-all'] || !folders?.youtube || !folders?.instagram || !folders?.failed) {
+    deps.notify('Refresh the queue so Drive folders are loaded first.', 'error');
+    return;
+  }
+  const target = TARGET_FOLDERS.includes($('bulkRetryTarget')?.value) ? $('bulkRetryTarget').value : 'post-all';
+  const keepLog = Boolean($('bulkKeepErrorLog')?.checked);
+  const ok = await deps.confirmAction({
+    title: `Retry ${ids.length} failed item${ids.length === 1 ? '' : 's'}?`,
+    message: `Move selected items from failed/ to ${target}/. ${keepLog ? 'Error logs will be kept in failed/.' : 'Error logs will be deleted.'}`,
+    confirmLabel: 'Retry selected',
+  });
+  if (!ok) return;
+
+  const btn = $('bulkRetryBtn');
+  setButtonBusy(btn, true);
+  let retried = 0;
+  try {
+    const token = requireToken();
+    for (const id of ids) {
+      const entry = findItem('failed', id);
+      if (!entry) continue;
+      await retryFailedItem(entry.file, folders, target, { token, deleteLog: !keepLog });
+      itemsByFolder.failed = (itemsByFolder.failed || []).filter((item) => item?.file?.id !== id);
+      selectedIds.delete(id);
+      retried += 1;
+    }
+    saveCache();
+    deps.notify(`Moved ${retried} item${retried === 1 ? '' : 's'} to ${target}/.`, 'ok');
+    renderQueue();
+    await refreshQueue({ quiet: true });
+  } catch (error) {
+    deps.notify(describeError(error), 'error');
+    renderQueue();
+  } finally {
+    setButtonBusy(btn, false);
   }
 }
 
@@ -974,11 +1402,27 @@ async function runWorkflowNow() {
 function setActiveFilter(filter) {
   if (!QUEUE_FOLDERS.includes(filter)) return;
   activeFilter = filter;
+  clearSelection();
   renderTabs();
   renderList();
 }
 
 async function handleListClick(event) {
+  const checkbox = event.target.closest('input[data-role="select-item"]');
+  if (checkbox) {
+    const id = checkbox.dataset.id;
+    if (checkbox.checked) selectedIds.add(id);
+    else selectedIds.delete(id);
+    updateBulkBar();
+    return;
+  }
+
+  const copyBtn = event.target.closest('button[data-action="copy-ig-id"]');
+  if (copyBtn) {
+    await copyText(copyBtn.dataset.copyValue || '', 'Copied IG media ID.');
+    return;
+  }
+
   const button = event.target.closest('button[data-action]');
   if (!button) return;
   const folder = button.dataset.folder || activeFilter;
@@ -988,7 +1432,9 @@ async function handleListClick(event) {
     return;
   }
   const action = button.dataset.action;
-  if (action === 'delete') {
+  if (action === 'edit') {
+    await openSidecarEditor(entry, folder);
+  } else if (action === 'delete') {
     await deleteQueueItem(entry, folder, button);
   } else if (action === 'log') {
     await openErrorLog(entry);
@@ -1055,6 +1501,29 @@ export function initQueue(options = {}) {
   $('logDialog')?.addEventListener('click', (event) => {
     if (event.target === $('logDialog')) closeDialog($('logDialog'));
   });
+  $('queueSearchInput')?.addEventListener('input', (event) => {
+    searchQuery = String(event.target.value || '');
+    renderList();
+  });
+  $('bulkClearBtn')?.addEventListener('click', () => {
+    clearSelection();
+    renderList();
+  });
+  $('bulkDeleteBtn')?.addEventListener('click', () => {
+    handleBulkDelete().catch((error) => deps.notify(describeError(error), 'error'));
+  });
+  $('bulkRetryBtn')?.addEventListener('click', () => {
+    handleBulkRetry().catch((error) => deps.notify(describeError(error), 'error'));
+  });
+  $('sidecarForm')?.addEventListener('submit', (event) => {
+    saveSidecarEditor(event).catch((error) => deps.notify(describeError(error), 'error'));
+  });
+  for (const btn of document.querySelectorAll('#sidecarDialog [data-close-dialog]')) {
+    btn.addEventListener('click', () => closeDialog($('sidecarDialog')));
+  }
+  $('sidecarDialog')?.addEventListener('click', (event) => {
+    if (event.target === $('sidecarDialog')) closeDialog($('sidecarDialog'));
+  });
 
   renderTabs();
   renderCounts();
@@ -1111,6 +1580,22 @@ export function initQueue(options = {}) {
     },
     isBusy() {
       return loading || workflowBusy;
+    },
+    getDiagnostics() {
+      const folderCounts = {};
+      for (const folder of QUEUE_FOLDERS) {
+        folderCounts[folder] = Array.isArray(itemsByFolder[folder]) ? itemsByFolder[folder].length : 0;
+      }
+      return {
+        folderCounts,
+        lastErrorCode: lastErrorCode || '',
+        recentRuns: runs.slice(0, 5).map((run) => ({
+          runNumber: run?.runNumber ?? null,
+          status: run?.status || '',
+          conclusion: run?.conclusion || '',
+          updatedAt: run?.updatedAt || run?.createdAt || '',
+        })),
+      };
     },
   };
   return controller;
